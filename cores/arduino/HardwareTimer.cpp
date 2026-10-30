@@ -1437,38 +1437,21 @@ void HardwareTimer::captureCompareCallback(TIM_HandleTypeDef *htim)
     Error_Handler();
   }
 
- uint32_t channel = 0;
-
-if( (htim->Instance->DMAINTENR & TIM_IT_CC1) || (htim->Instance->DMAINTENR & TIM_IT_CC2) \
- || (htim->Instance->DMAINTENR & TIM_IT_CC3) || (htim->Instance->DMAINTENR & TIM_IT_CC4) )
-{
- if( TIM_GetITStatus(htim->Instance, TIM_IT_CC1) ) 
- {
-    channel = 1;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC1);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC2) )
- {
-    channel = 2;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC2);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC3) )
- {
-    channel = 3;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC3);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC4) )
- {
-    channel = 4;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC4);
- }
-
+  static const uint16_t cc_it[TIMER_CHANNELS] = {TIM_IT_CC1, TIM_IT_CC2, TIM_IT_CC3, TIM_IT_CC4};
   timerObj_t *obj = get_timer_obj(htim);
   HardwareTimer *HT = (HardwareTimer *)(obj->__this);
-  if (HT->callbacks[channel]) { // TODO: This looks interesting (make sure 1-4 are valid inputs, seems fishy that 0 is not used)
-    HT->callbacks[channel]();
+
+  // General-purpose timers share one IRQ for update and compare events, so
+  // this also runs on update-only interrupts: call only the channels whose
+  // compare flag is set (and enabled), all of them if several are pending
+  for (uint32_t channel = 1; channel <= TIMER_CHANNELS; channel++) {
+    if (TIM_GetITStatus(htim->Instance, cc_it[channel - 1]) != RESET) {
+      TIM_ClearITPendingBit(htim->Instance, cc_it[channel - 1]);
+      if (HT->callbacks[channel]) {
+        HT->callbacks[channel]();
+      }
+    }
   }
-}
 }
 
 /**
