@@ -86,6 +86,25 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 
 Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_core_ch32/issues/new) or send a pull request. New variants are very welcome.
 
+### CH32X035 native USB serial
+
+On CH32X035, select **Tools → USB support → USB CDC Serial** and the **48 MHz**
+clock to use `Serial` over the native USB port. The default option keeps
+`Serial` on the hardware UART; in USB mode that UART remains available as
+`Serial1`. `Serial.begin(115200)` starts USB CDC (the baud value does not set
+USB speed). `if (Serial)` indicates that the host has opened the port. The
+receive buffer holds one 64-byte packet; USB flow control pauses the host
+until the sketch reads it. Writes can return fewer bytes and set
+`Serial.getWriteError()` when the host disconnects or does not accept data
+within 250 ms. Use USB serial from the main program, not an interrupt.
+See [USBSerial.ino](examples/USBSerial/USBSerial.ino). The USB descriptors
+retain WCH's example VID/PID (`1a86:fe0c`); check their suitability before
+distributing a product. Native USB serial and USB-PD together have not been
+tested. A PlatformIO-built USB firmware image compiled and passed flash
+readback, but did not enumerate in the latest hardware test.
+
+This stack is separate from TinyUSB and cannot be combined with it.
+
 ## 🖥️ Platform setup
 
 Uploads go through a **WCH-LinkE** programmer using the OpenOCD and toolchain builds from [MounRiver Studio (MRS)](http://www.mounriver.com/).

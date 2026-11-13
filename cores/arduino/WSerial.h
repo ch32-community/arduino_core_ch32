@@ -4,6 +4,17 @@
 #include "variant.h"
 //#include "HardwareSerial.h"   // MxRD 261013: moved to below to allow guards for HAVE_HWSERIALx
 
+#if defined(CH32X035) && defined(CH32X035_USB_CDC)
+#if defined(USE_TINYUSB)
+#error "CH32X035 USB CDC Serial cannot be used with TinyUSB."
+#endif
+#include "USBSerial.h"
+#if defined(Serial)
+  #undef Serial   // Serial may already be defined when Multiple Serial was selected
+#endif
+#define Serial SerialUSB
+#endif
+
 #if defined(USE_TINYUSB)
 // Discover the library for ordinary Serial sketches. Use the selected library's
 // headers when available; Arduino omits library include paths for core sources.
