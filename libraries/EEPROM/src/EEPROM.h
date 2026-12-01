@@ -101,12 +101,20 @@ class EEPROMClass {
     uint8_t const & operator[](int const address) const {return getConstDataPtr()[address];}
 
   protected:
-#if defined(CH32VM00X) ||  defined(CH32X035)
+#if defined(CH32V20x)
+    // CH32V20x: EEPROM is kept in the last EEPROM_V20X_SIZE bytes of code flash (see EEPROM.cpp).
+    // Must be a non-zero multiple of the 256-byte fast-erase page. Default matches upstream openwch (1 KB).
+  #ifndef EEPROM_V20X_SIZE
+    #define EEPROM_V20X_SIZE 1024
+  #endif
+    static_assert(EEPROM_V20X_SIZE > 0 && (EEPROM_V20X_SIZE % 256) == 0, "EEPROM_V20X_SIZE must be a multiple of 256");
+    static constexpr size_t _capacity = EEPROM_V20X_SIZE;
+#elif defined(CH32VM00X) ||  defined(CH32X035)
     static constexpr size_t _capacity = 122;   // Option bytes available on CH32V002/V006, CH32X035/X033: 256- 16 = 240; 240/2=120, 2+120=122
 #else
     static constexpr size_t _capacity = 26;   // Option bytes available on CH32V003: 64 - 16 = 48; 48/2=24, 2+24=26
 #endif
-    uint8_t _data[_capacity];
+    alignas(4) uint8_t _data[_capacity];      // word aligned: commit() hands it to the flash driver as uint32_t*
     bool _dirty = false;
     size_t _size = 0;
 };

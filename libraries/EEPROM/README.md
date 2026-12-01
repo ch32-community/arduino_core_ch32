@@ -55,6 +55,18 @@ Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033.
 (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 Future releases of this library may support other CH32 processors and allow for larger memory sizes.
 
+### CH32V20x emulated EEPROM in code flash
+The CH32V20x (e.g. CH32V203) does not use the option bytes. Instead the library keeps 1024 bytes of EEPROM in the
+last 1 KB of code flash, as set by the board's flash size (`upload.maximum_size`). This is the same location as
+upstream openwch/arduino_core_ch32, so data written by either version is read back by the other.
+ - `EEPROM.length()` returns 1024. The size can be changed by defining `EEPROM_V20X_SIZE` (a multiple of 256) for the build.
+ - The whole buffer is held in RAM (statically, no heap), so the library uses 1 KB of SRAM on the V20x.
+ - `commit()` only erases and rewrites the 256-byte flash pages that changed, and verifies the result. It returns `false` on failure.
+ - If the sketch is so large that it reaches into the last 1 KB of flash, `begin()` leaves `length()` at 0 and `commit()` returns `false`.
+ - When the CPU runs above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires.
+   Interrupts are disabled during the write (a few milliseconds), so `millis()` may fall slightly behind.
+ - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.
+
 ### **How to use this library**
 To use the library in your sketch you'll need to reference the library header file. You do this by adding an include directive to the top of your sketch. The library provides a global object variable named `EEPROM`. You use this object to access the library functions that are listed below.
 This EEPROM library requires you to call EEPROM.begin() to initialize the object.
