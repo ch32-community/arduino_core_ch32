@@ -59,6 +59,41 @@ uint8_t passed = 0, failed = 0;
 
 void finish();
 
+/*
+  Reset token: tells the software reset of the reset test apart from any other reset.
+  (The software reset flag in RCC cannot be used: uploaders such as the WCH-Link also reset the chip
+  that way.) The startup code only initializes .data and .bss, so two words at the top of the heap
+  area, which this sketch does not use, keep their value over a reset but not over a power cycle.
+*/
+extern "C" char _ebss[], _heap_end[];     // from Link.ld
+const uint32_t TOKEN = 0x5E1F7E57UL;
+
+volatile uint32_t *resetToken()
+{
+  uint32_t addr = ((uint32_t)_heap_end - 8) & ~(uint32_t)3;
+  return addr >= (uint32_t)_ebss ? (volatile uint32_t *)addr : nullptr;
+}
+
+void setResetToken()
+{
+  volatile uint32_t *t = resetToken();
+  if (t) {
+    t[0] = TOKEN;
+    t[1] = ~TOKEN;
+  }
+}
+
+// True if this boot follows the reset test's software reset; clears the token
+bool takeResetToken()
+{
+  volatile uint32_t *t = resetToken();
+  if (!t)
+    return false;
+  bool ours = t[0] == TOKEN && t[1] == ~TOKEN;
+  t[0] = t[1] = 0;
+  return ours;
+}
+
 void check(bool ok, const char *what)
 {
   Serial.print(ok ? "  [PASS] " : "  [FAIL] ");
@@ -310,7 +345,7 @@ void runTests()
   Serial.println("  Resetting the chip...");
   Serial.flush();
   delay(50);
-  RCC_ClearFlag();      // so setup() can tell this software reset from a power-on or reset button
+  setResetToken();      // so setup() can tell this reset from an upload, reset button or power-on
   NVIC_SystemReset();
 }
 
@@ -332,17 +367,17 @@ void setup()
 
   // Was this the software reset of the reset test? Then the marker must be there:
   // never rerun the tests (and reset again) if it was lost.
-  const bool afterSoftwareReset = RCC_GetFlagStatus(RCC_FLAG_SFTRST) == SET;
-  RCC_ClearFlag();
+  const bool afterTestReset = takeResetToken();
 
   EEPROM.begin();
-  if (afterSoftwareReset && !(EEPROM.length() > M_PATTERN && hasMagic() && EEPROM.read(M_PHASE) == PHASE_AFTER_RESET)) {
+  const bool markerAfterReset = EEPROM.length() > M_PATTERN && hasMagic() && EEPROM.read(M_PHASE) == PHASE_AFTER_RESET;
+  if (afterTestReset && !markerAfterReset) {
     printInfo();
     Serial.println("(continued after the software reset)");
     check(false, "test marker written before the reset is intact");
     printResult();
     Serial.println("The results of the tests before the reset were lost. Send 'r' to run the tests again.");
-  } else if (EEPROM.length() > M_PATTERN && hasMagic() && EEPROM.read(M_PHASE) == PHASE_AFTER_RESET) {
+  } else if (markerAfterReset) {
     passed = EEPROM.read(M_PASSED);
     failed = EEPROM.read(M_FAILED);
     const uint8_t seed = EEPROM.read(M_SEED);
