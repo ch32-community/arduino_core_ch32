@@ -59,7 +59,7 @@ Future releases of this library may support other CH32 processors and allow for 
 The CH32V20x (e.g. CH32V203) and CH32V30x (e.g. CH32V307) do not use the option bytes. Instead the library keeps 1024 bytes of EEPROM in the
 last 1 KB of code flash, as set by the board's flash size (`upload.maximum_size`). This is the same location as
 upstream openwch/arduino_core_ch32, so data written by either version is read back by the other.
- - `EEPROM.length()` returns 1024. The size can be changed by defining `EEPROM_FLASH_SIZE` (a multiple of 256) for the build.
+ - `EEPROM.length()` returns 1024.
  - The whole buffer is held in RAM (statically, no heap), so the library uses 1 KB of SRAM on these chips.
  - `commit()` only erases and rewrites the 256-byte flash pages that changed, and verifies the result. It returns `false` on failure.
  - If the sketch is so large that it reaches into the last 1 KB of flash, `begin()` leaves `length()` at 0 and `commit()` returns `false`.

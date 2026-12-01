@@ -54,9 +54,9 @@
 // CH32V20x/V30x keep the emulated EEPROM in code flash instead of the option bytes
 #if defined(CH32V20x) || defined(CH32V30x)
   #define EEPROM_IN_CODE_FLASH
-  #ifndef EEPROM_FLASH_SIZE
-    #define EEPROM_FLASH_SIZE 1024
-  #endif
+  // Fixed size: EEPROM.cpp is compiled separately from the sketch, so a sketch-level #define would
+  // make the sketch and the library disagree on the size of the EEPROM object.
+  #define EEPROM_FLASH_SIZE 1024
 #endif
 
 /* FLASH Keys */
