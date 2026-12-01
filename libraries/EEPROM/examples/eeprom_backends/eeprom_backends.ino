@@ -5,7 +5,7 @@
    - CH32V20x/V30x: the last 1 KB of code flash
    - other chips:   the user option bytes
   A sketch can declare its own EEPROMStore<Backend> objects to pick another location or size:
-   - EEPROMStore<EEPROM_OptionBytes>                     option bytes (all chips), survives re-uploads,
+   - EEPROMStore<EEPROM_OptionBytes>                     option bytes (not on CH32V10x/L10x), survives re-uploads,
                                                          but every commit also rewrites the chip's
                                                          protection and configuration bytes
    - EEPROMStore<EEPROM_CodeFlash<Size, OffsetFromEnd>>  Size bytes, OffsetFromEnd bytes below the

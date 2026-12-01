@@ -2,7 +2,7 @@
   EEPROM - Enables reading and writing to non-volatile storage in the processor.
   
   Emulates EEPROM in flash. The storage location is chosen by a backend:
-   - EEPROM_OptionBytes: the user option bytes area (all chips). On the CH32V003 there are 2+24 bytes
+   - EEPROM_OptionBytes: the user option bytes area (all chips except CH32V10x/L10x). On the CH32V003 there are 2+24 bytes
      available; the first two bytes are Option bytes data0 and data1.
    - EEPROM_CodeFlash<Size, OffsetFromEnd>: pages at the end of code flash (CH32V20x/V30x).
   All bytes are copied to a byte array in RAM. After changing a value the commit() method is used to write flash.
@@ -58,9 +58,15 @@
   Two EEPROMStore objects with the same backend share (and overwrite) the same storage.
 */
 
-// User option bytes area at 0x1FFFF800 (all chips). Each data byte is stored with its inverse.
+// User option bytes area at 0x1FFFF800. Each data byte is stored with its inverse.
 // Survives uploading a new sketch, but every commit() also rewrites the chip's read protection,
 // write protection and user configuration bytes.
+// Not supported (yet) on CH32V10x and CH32L10x, whose SDKs use a different write method:
+// there available() is false, so begin() leaves length() at 0 and the flash is never written.
+#if !defined(CH32V10x) && !defined(CH32L10x)
+#define EEPROM_HAS_OPTION_BYTES
+#endif
+
 struct EEPROM_OptionBytes {
 #if defined(CH32VM00X) || defined(CH32X035)
   static constexpr size_t capacity = 122;   // 256B area: 2 + (256-16)/2
@@ -69,7 +75,11 @@ struct EEPROM_OptionBytes {
 #else
   static constexpr size_t capacity = 26;    // 64B area on CH32V003: 2 + (64-16)/2
 #endif
+#if defined(EEPROM_HAS_OPTION_BYTES)
   static bool available(void) { return true; }
+#else
+  static bool available(void) { return false; }   // not supported on this chip: begin() leaves length() at 0
+#endif
   static void load(uint8_t *data);
   static bool store(const uint8_t *data);
 };

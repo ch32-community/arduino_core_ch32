@@ -3,7 +3,7 @@
 ### **What is the EEPROM library**
 
 The EEPROM library provides an easy to use interface to interact with the internal non-volatile storage found in Arduino boards. 
-This CH32 version of the library provides a familiar API to emulated EEPROM using the Option bytes area in flash memory.
+This CH32 version of the library provides a familiar API to emulated EEPROM, using the option bytes area in flash memory or, on the CH32V20x/V30x, the end of code flash. See [Supported chips](#supported-chips) for what works where.
 
 Ported to CH32 by Maxint R&D, based on multiple sources:
 - Code from the Option Data example of CH32V003fun by @CNLOHR and various WCH EVT Flash examples.
@@ -11,6 +11,7 @@ Ported to CH32 by Maxint R&D, based on multiple sources:
 - ESP8266 version copyright (c) 2014 Ivan Grokhotkov. All rights reserved.
 
 ## Table of contents
+- [Supported chips](#supported-chips)
 - [CH32V003 emulated EEPROM](#ch32v003-emulated-eeprom)
 - [CH32 boards with larger emulated EEPROM](#ch32-boards-with-larger-emulated-eeprom)
 - [CH32V20x/CH32V30x emulated EEPROM in code flash](#ch32v20xch32v30x-emulated-eeprom-in-code-flash)
@@ -19,6 +20,30 @@ Ported to CH32 by Maxint R&D, based on multiple sources:
 - [Library functions](#library-functions)
 - [Features & limitations](#features--limitations)
 - [Disclaimer](#disclaimer)
+
+### Supported chips
+The library compiles for every series in this core, but writing only works where the write method matches the chip.
+
+| Series | Global `EEPROM` uses | Size | Status |
+|---|---|---|---|
+| CH32V00x (V003) | Option bytes | 26 B | Tested |
+| CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V002 and V006 |
+| CH32X035 (X033/X035) | Option bytes | 122 B | Tested on X033 |
+| CH32V20x (V203) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V30x (V307) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V4x7 (V407/V467) | Option bytes | 26 B | Not yet tested on hardware. Writes each byte with its inverse, as the WCH SDK for this chip does |
+| CH32V10x (V103) | Not supported | 0 B | Disabled: the chip needs a different, undocumented write sequence |
+| CH32L10x (L103) | Not supported | 0 B | Disabled: the chip only programs option bytes in fast page mode |
+
+On CH32V20x/V30x the option bytes can also be used, with `EEPROMStore<EEPROM_OptionBytes>` (58 B, not yet tested on hardware), see [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored).
+
+On a chip that is not supported, `EEPROM.begin()` leaves `EEPROM.length()` at 0, `read()` returns 0 and `commit()` returns `false`.
+The flash is never written, so the chip's read protection and configuration bytes cannot be damaged. Sketches can check
+`#if defined(EEPROM_HAS_OPTION_BYTES)` and `#if defined(EEPROM_HAS_CODE_FLASH)` to see what the chip supports.
+
+Writing the option bytes also rewrites the chip's read protection, write protection and user configuration bytes. On a chip
+marked *not yet tested*, keep a WCH-Link at hand: if those bytes are corrupted, the chip may need to be unprotected
+with the WCH-Link, which erases its flash.
 
 ### CH32V003 emulated EEPROM 
 On the CH32V003 there are 2+24 bytes available. The first two bytes are Option bytes data0 and data1.
@@ -80,7 +105,7 @@ is compiled and only the code of the backends that are used ends up in flash.
 ```cpp
 #include <EEPROM.h>
 
-EEPROMStore<EEPROM_OptionBytes> settings;              // option bytes, all chips
+EEPROMStore<EEPROM_OptionBytes> settings;              // option bytes, not on CH32V10x/L10x
 EEPROMStore<EEPROM_CodeFlash<2048, 1024>> logbook;     // CH32V20x/V30x: 2 KB, 1 KB below the end of code flash
 
 void setup() {
@@ -95,7 +120,7 @@ Each object has the same functions as `EEPROM` (`begin()`, `read()`, `write()`, 
 
 | Backend | Chips | Size | Notes |
 |---|---|---|---|
-| `EEPROM_OptionBytes` | all | 26 B (V003 and others), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. **Not yet tested on V20x/V30x hardware.** |
+| `EEPROM_OptionBytes` | all except V10x, L10x | 26 B (V003, V4x7), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. **Not yet tested on V20x/V30x/V4x7 hardware.** |
 | `EEPROM_CodeFlash<Size, OffsetFromEnd>` | V20x, V30x | `Size` bytes (multiple of 256, default 1024) | Stored `OffsetFromEnd` bytes (multiple of 256, default 0) below the end of code flash. Only changed 256-byte pages are rewritten. Kept across uploads only if the uploader does not erase the whole chip. |
 
 Things to keep in mind:
@@ -217,7 +242,7 @@ The method returns a `uint32_t` value, containing the data0 and data1 bytes and 
 ## Features & limitations
 - The first release of this library was made for the CH32V003, offering 26 bytes of emulated EEPROM. It was tested on CH32V003 and CH32X033.
 . The next release offered 122 bytes of emulated EEPROM on CH32X035/X033 and CH32VM00X (V002/V004/V006/V008). It passed tests on V002, V006 and X033.
-- Other members of the CH32 may behave incorrectly or not work at all. A test on V103 showed issues writing more than the first two bytes.
+- A test on V103 showed issues writing more than the first two bytes, so the option bytes are disabled on CH32V10x, and on CH32L10x, which uses another write method. CH32V20x, CH32V30x and CH32V4x7 have not yet been tested on hardware; see [Supported chips](#supported-chips).
 - Most CH32 EEPROM methods are the same as their equivalent on regular Arduino's. BEWARE: The begin() and end() methods are like their counterparts for ESP8266/ESP32, but are very different from the begin() and end() methods of EEPROM v2.0 by Christopher Andrews, who introduced them to support C++ iterators. This library follows the begin() convention introduced by the Serial and Wire classes, i.e. to initialize the object.
 
 ## Disclaimer

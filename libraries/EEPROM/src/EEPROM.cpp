@@ -121,12 +121,19 @@ class FlashWriteClock {
     bool _halve;
 };
 
-// Option byte data half-word: value in the low byte, its inverse in the high byte (as FLASH_ProgramOptionByteData() does)
+} // namespace
+#endif
+
+#if defined(CH32V20x) || defined(CH32V30x) || defined(CH32V4x7)
+// The SDK of these chips writes option byte data with an explicit inverse (FLASH_ProgramOptionByteData()),
+// instead of relying on the hardware to add it as on the CH32V003
+#define EEPROM_OB_EXPLICIT_INVERSE
+namespace {
+// Option byte data half-word: value in the low byte, its inverse in the high byte
 inline uint16_t obWord(uint8_t v)
 {
   return (uint16_t)(((uint16_t)(uint8_t)~v << 8) | v);
 }
-
 } // namespace
 #endif
 
@@ -159,7 +166,14 @@ void EEPROM_OptionBytes::load(uint8_t *data)
 bool EEPROM_OptionBytes::store(const uint8_t *data)
 { // Write the data array to the available area for option bytes
   // Based on example code https://github.com/cnlohr/ch32v003fun/tree/master/examples/optiondata by @cnlohr
-  volatile uint16_t hold[8]; 		// array to hold reserved values while erasing
+#if !defined(EEPROM_HAS_OPTION_BYTES)
+  // CH32V10x needs an undocumented register write after each option byte write (see FLASH_ProgramOptionByteData()
+  // in ch32v10x_flash.c) and CH32L10x only programs option bytes in fast page mode (FLASH_OptionBytePR()).
+  // Rather than risk the read protection and configuration bytes with an untested method, never write.
+  (void)data;
+  return(false);
+#else
+  volatile uint16_t hold[8];		// array to hold reserved values while erasing
   // The entire data block of the "User-selected words" will be erased
   // so we need to keep a copy of the reserved content for re-writing after erase.
   // Save a few (20) bytes code space by moving 32 bits at a time.
@@ -174,8 +188,8 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   uint32_t *hold32p=(uint32_t *)hold;
   uint32_t *ob32p=(uint32_t *)OB_BASE;
   hold32p[0]=ob32p[0];    // Copy RDPR and USER
-#if defined(CH32V20x) || defined(CH32V30x)
-  hold[2]=obWord(data[0]);  // Data0/Data1 with explicit inverse, as the V20x/V30x SDK does
+#if defined(EEPROM_OB_EXPLICIT_INVERSE)
+  hold[2]=obWord(data[0]);  // Data0/Data1 with explicit inverse, as the SDK does
   hold[3]=obWord(data[1]);
 #else
   hold32p[1]=data[0]+(data[1]<<16);	// Copy in the two Data values that are not reserved
@@ -219,7 +233,7 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   }
   FLASH_ProgramPage_Fast(OB_BASE);
   FLASH_Lock_Fast();
-#elif defined(CH32V20x) || defined(CH32V30x)
+#elif defined(EEPROM_OB_EXPLICIT_INVERSE)
   // Standard half-word option byte programming, value plus explicit inverse (fast mode is not supported here)
   for (size_t i=2;i<capacity; i++) {
     if(data[i]!=0xFF) {
@@ -247,6 +261,7 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
     if((uint8_t)ob16p[(OB_AVAIL_DATA_START-2)+i]!=data[i])
       return(false);
   return(true);
+#endif
 }
 
 
