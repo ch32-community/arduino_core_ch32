@@ -1,4 +1,5 @@
 # Exclude ci from release archives.
 ci/** export-ignore
-# Disable line-ending normalization.
-* -text
+
+# Store all text files with LF line endings in the repository.
+* text=auto
