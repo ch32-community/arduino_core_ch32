@@ -4,7 +4,7 @@
   Emulates EEPROM in flash. The storage location is chosen by a backend:
    - EEPROM_OptionBytes: the user option bytes area (all chips except CH32V10x/L10x). On the CH32V003 there are 2+24 bytes
      available; the first two bytes are Option bytes data0 and data1.
-   - EEPROM_CodeFlash<Size, OffsetFromEnd>: pages at the end of code flash (CH32V20x/V30x).
+   - EEPROM_CodeFlash<Size, OffsetFromEnd>: pages at the end of code flash (all but CH32V00x/VM00X/X035).
   All bytes are copied to a byte array in RAM. After changing a value the commit() method is used to write flash.
   The global EEPROM object uses the default backend of the chip; a sketch can declare its own
   EEPROMStore<Backend> objects to choose another location or size.
@@ -84,25 +84,40 @@ struct EEPROM_OptionBytes {
   static bool store(const uint8_t *data);
 };
 
-#if defined(CH32V20x) || defined(CH32V30x)
-#define EEPROM_HAS_CODE_FLASH
-#define EEPROM_FLASH_PAGE 256     // fast erase/program page size
+// Code flash: all series except CH32V00x, CH32VM00X and CH32X035 (which use their larger option byte area).
+// EEPROM_FLASH_ERASE_PAGE is the smallest block the chip can erase.
+#if defined(CH32V20x) || defined(CH32V30x) || defined(CH32L10x)
+  #define EEPROM_HAS_CODE_FLASH
+  #define EEPROM_FLASH_ERASE_PAGE 256     // fast page erase
+#elif defined(CH32V10x)
+  #define EEPROM_HAS_CODE_FLASH
+  #define EEPROM_FLASH_ERASE_PAGE 1024    // standard page erase
+#elif defined(CH32V4x7)
+  #define EEPROM_HAS_CODE_FLASH
+  #define EEPROM_FLASH_ERASE_PAGE 4096    // standard page erase (no 256-byte fast erase on this chip)
+#endif
+
+#if defined(EEPROM_HAS_CODE_FLASH)
+#define EEPROM_FLASH_PAGE 256             // unit for the size of a code flash area
 
 namespace EEPROM_detail {
-  // fromEnd: distance in bytes from the end of code flash (upload.maximum_size) to the start of the area
+  // fromEnd: distance in bytes from the end of code flash to the start of the area
   bool codeFlashAvailable(uint32_t fromEnd);
   void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size);
   bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size);
 }
 
-// Size bytes at the end of code flash, OffsetFromEnd bytes below the end. Both multiples of 256.
-// E.g. EEPROM_CodeFlash<1024> is the last 1 KB, EEPROM_CodeFlash<512, 1024> the 512 bytes below that.
+// Size bytes at the end of code flash, OffsetFromEnd bytes below the end.
+// Size is a multiple of 256; OffsetFromEnd a multiple of EEPROM_FLASH_ERASE_PAGE (256, or 1 KB on V10x, 4 KB on V4x7).
+// E.g. EEPROM_CodeFlash<1024> is the last 1 KB, EEPROM_CodeFlash<512, 1024> the 512 bytes below that (V20x/V30x/L10x).
+// An area takes up whole erase pages: on the V4x7 EEPROM_CodeFlash<1024> keeps its data in the top 1 KB of the
+// last 4 KB page, and commit() erases that whole page. Areas of different objects must not share an erase page.
 // Only pages that changed are erased and rewritten. The data survives uploading a new sketch only
 // if the uploader does not erase the whole chip.
 template<size_t Size = 1024, size_t OffsetFromEnd = 0>
 struct EEPROM_CodeFlash {
   static_assert(Size > 0 && Size % EEPROM_FLASH_PAGE == 0, "EEPROM_CodeFlash: Size must be a non-zero multiple of 256");
-  static_assert(OffsetFromEnd % EEPROM_FLASH_PAGE == 0, "EEPROM_CodeFlash: OffsetFromEnd must be a multiple of 256");
+  static_assert(OffsetFromEnd % EEPROM_FLASH_ERASE_PAGE == 0, "EEPROM_CodeFlash: OffsetFromEnd must be a multiple of EEPROM_FLASH_ERASE_PAGE");
   static constexpr size_t capacity = Size;
   static bool available(void) { return EEPROM_detail::codeFlashAvailable(Size + OffsetFromEnd); }
   static void load(uint8_t *data) { EEPROM_detail::codeFlashLoad(Size + OffsetFromEnd, data, Size); }

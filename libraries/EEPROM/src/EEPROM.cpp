@@ -36,9 +36,9 @@
   Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033
   (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 
-  The global EEPROM object on CH32V20x/V30x does not use the option bytes: it keeps 1024 bytes in the last
-  pages of code flash, see the code flash backend below. EEPROM_OptionBytes remains available there.
-  TODO: Allow larger EEPROM for CH32V10x. Note: User option bytes storage area is 128B
+  On all series except CH32V00x/VM00X/X035 the global EEPROM object does not use the option bytes: it keeps
+  1024 bytes at the end of code flash, see the code flash backend below. EEPROM_OptionBytes remains
+  available on CH32V20x/V30x/V4x7; it is disabled on CH32V10x/L10x.
 
   Note: for some board the current Arduino core may have incorrect latency set
   V00X RM page 242 suggests this:
@@ -267,24 +267,35 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
 
 #if defined(EEPROM_HAS_CODE_FLASH)
 /*
-  Code flash backend (CH32V20x/V30x, issue #75)
-  The option byte area of these chips only gives 58 usable bytes and needs RDPR/USER/WRPR to be erased
-  and rewritten on every commit. Like upstream openwch/arduino_core_ch32, the default EEPROM is kept in
-  the last 1 KB of code flash (as configured by upload.maximum_size) instead. Erase/program uses the
-  256-byte fast page functions, which are identical in ch32v20x_flash.c and ch32v30x_flash.c.
-  - Only 256-byte pages whose content changed are erased and rewritten (less wear, faster commit).
-  - available() is false when the sketch itself extends into the area.
+  Code flash backend (all series except CH32V00x/VM00X/X035, issue #75)
+  Like upstream openwch/arduino_core_ch32, the default EEPROM is kept in the last 1 KB of code flash
+  instead of the option bytes, whose write method is chip specific and also rewrites RDPR/USER/WRPR.
+  Write method per series, as in upstream and the WCH SDK:
+   - CH32V20x/V30x: 256-byte fast page erase/program (identical in ch32v20x_flash.c and ch32v30x_flash.c)
+   - CH32L10x:      256-byte fast page erase, page buffer loaded a word at a time
+   - CH32V10x:      1 KB standard page erase, half-word programming
+   - CH32V4x7:      4 KB standard page erase, half-word programming
+  - Only erase pages whose part of the area changed are erased and rewritten (less wear, faster commit).
+  - available() is false when the sketch itself extends into the erased pages.
   - The data survives a re-upload only if the uploader does not mass-erase the chip.
+  - Code flash spans __FLASH_ORIGIN .. __FLASH_ORIGIN + __FLASH_SIZE. __FLASH_ORIGIN is only defined for
+    boards with a bootloader below the sketch (CH32V4x7_BOARDS: 0x8000), and is 0 otherwise.
 */
-extern "C" char __FLASH_SIZE[];                     // --defsym from platform.txt (upload.maximum_size)
-extern "C" char _data_lma[], _data_vma[], _edata[]; // from Link.ld
+extern "C" char __FLASH_SIZE[];                                 // --defsym from platform.txt (upload.maximum_size)
+extern "C" char __FLASH_ORIGIN[] __attribute__((weak));         // --defsym from boards.txt, 0 when not defined
+extern "C" char _data_lma[], _data_vma[], _edata[];             // from Link.ld
 
 namespace EEPROM_detail {
 
-// Offset of the area from the start of code flash
+static inline uint32_t roundUpToErasePage(uint32_t n)
+{
+  return (n + EEPROM_FLASH_ERASE_PAGE - 1) & ~(uint32_t)(EEPROM_FLASH_ERASE_PAGE - 1);
+}
+
+// Offset of the area from the start of the code flash address space
 static inline uint32_t areaOffset(uint32_t fromEnd)
 {
-  return (uint32_t)__FLASH_SIZE - fromEnd;
+  return (uint32_t)__FLASH_ORIGIN + (uint32_t)__FLASH_SIZE - fromEnd;
 }
 
 // Address used for access: FLASH_BASE is the 0x08000000 alias of code flash
@@ -293,14 +304,16 @@ static inline uint32_t areaAddr(uint32_t fromEnd)
   return FLASH_BASE + areaOffset(fromEnd);
 }
 
-// True when the area lies within flash and above the flash image (text + rodata + .data init values).
-// Link.ld places the image at 0x00000000 (not at the FLASH_BASE alias), so offsets are compared.
+// True when the erase pages of the area lie within the sketch's flash region and above the flash image
+// (text + rodata + .data init values). Link.ld places the image at its offset (0x00000000 + origin),
+// not at the FLASH_BASE alias, so offsets are compared.
 bool codeFlashAvailable(uint32_t fromEnd)
 {
-  if (fromEnd > (uint32_t)__FLASH_SIZE)
+  const uint32_t eraseFromEnd = roundUpToErasePage(fromEnd);
+  if (eraseFromEnd > (uint32_t)__FLASH_SIZE)
     return false;
   uint32_t imageEnd = (uint32_t)_data_lma + (uint32_t)(_edata - _data_vma);
-  return imageEnd <= areaOffset(fromEnd);
+  return imageEnd <= areaOffset(eraseFromEnd);
 }
 
 void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size)
@@ -308,22 +321,79 @@ void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size)
   memcpy(data, (const void *)areaAddr(fromEnd), size);
 }
 
+#if !defined(CH32V20x) && !defined(CH32V30x) && !defined(CH32L10x)
+static bool isErased(uint32_t addr, size_t size)
+{
+  for (size_t i = 0; i < size; i++)
+    if (((const volatile uint8_t *)addr)[i] != 0xFF)
+      return false;
+  return true;
+}
+#endif
+
 bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size)
 {
   const uint32_t addr = areaAddr(fromEnd);
+  bool ok = true;
+
+#if defined(CH32V20x) || defined(CH32V30x)
   {
     FlashWriteClock clock;  // HCLK/2 above 120 MHz while writing
     FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
-    for (uint32_t p = 0; p < size; p += EEPROM_FLASH_PAGE) {
-      if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_PAGE) == 0)
+    for (uint32_t p = 0; p < size; p += EEPROM_FLASH_ERASE_PAGE) {
+      if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_ERASE_PAGE) == 0)
         continue;     // page unchanged, save an erase cycle
       FLASH_ErasePage_Fast(addr + p);
       FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p));
     }
-    FLASH_Lock_Fast();
+    FLASH_Lock_Fast();      // V20x: sets LOCK, V30x: only FLOCK
     FLASH_Lock();
   }
-  return memcmp(data, (const void *)addr, size) == 0;
+
+#elif defined(CH32L10x)
+  FLASH_Unlock_Fast();
+  for (uint32_t p = 0; p < size; p += EEPROM_FLASH_ERASE_PAGE) {
+    if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_ERASE_PAGE) == 0)
+      continue;       // page unchanged, save an erase cycle
+    FLASH_ErasePage_Fast(addr + p);
+    FLASH_BufReset();
+    for (uint32_t i = 0; i < EEPROM_FLASH_ERASE_PAGE; i += 4) {
+      uint32_t w;
+      memcpy(&w, data + p + i, 4);
+      FLASH_BufLoad(addr + p + i, w);
+    }
+    FLASH_ProgramPage_Fast(addr + p);
+  }
+  FLASH_Lock_Fast();        // sets FLOCK
+  FLASH_Lock();
+
+#else // CH32V10x, CH32V4x7: standard page erase, half-word programming
+  // The area may start inside its lowest erase page (e.g. 1 KB in a 4 KB page on the V4x7);
+  // the rest of that page belongs to no other area (OffsetFromEnd is a multiple of the erase page).
+  const uint32_t end = addr + size;
+  FLASH_Unlock();
+  FLASH_ClearFlag(FLASH_FLAG_EOP | FLASH_FLAG_WRPRTERR);
+  for (uint32_t page = end - roundUpToErasePage(size); ok && page < end; page += EEPROM_FLASH_ERASE_PAGE) {
+    const uint32_t from = page < addr ? addr : page;
+    const uint32_t to = page + EEPROM_FLASH_ERASE_PAGE;
+    const uint8_t *src = data + (from - addr);
+    if (memcmp(src, (const void *)from, to - from) == 0)
+      continue;       // this page's part of the area is unchanged
+    FLASH_ErasePage(page);
+    // The SDK's erase timeout is a loop count, which may run out before the erase has finished:
+    // wait for the erase itself and check the result instead of the returned status
+    while (FLASH->STATR & FLASH_FLAG_BSY);
+    ok = isErased(from, to - from);
+    for (uint32_t a = from; ok && a < to; a += 2) {
+      uint16_t hw = src[a - from] | (src[a - from + 1] << 8);
+      if (hw != 0xFFFF)
+        ok = FLASH_ProgramHalfWord(a, hw) == FLASH_COMPLETE;
+    }
+  }
+  FLASH_Lock();
+#endif
+
+  return ok && memcmp(data, (const void *)addr, size) == 0;
 }
 
 } // namespace EEPROM_detail
