@@ -192,7 +192,13 @@ tools.WCH_linkE.cmd=openocd
 tools.WCH_linkE.upload.params.verbose=
 tools.WCH_linkE.upload.params.quiet=
 tools.WCH_linkE.upload.config={runtime.tools.openocd.path}/bin/wch-riscv.cfg
-tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -c init -c halt -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
+# Before programming, read the chip ID and stop if it is not one the selected board
+# accepts (see tools/openocd/check_chip_id.tcl). Boards set upload.chip_ids; a series
+# overrides the register address or mask when it differs from these defaults.
+upload.chip_id_addr=0x1FFFF704
+upload.chip_id_mask=0xFFFFFF00
+upload.chip_ids=
+tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -f "{runtime.platform.path}/tools/openocd/check_chip_id.tcl" -c init -c halt -c "wch_check_chip_id {upload.chip_id_addr} {upload.chip_id_mask} {{upload.chip_ids}}" -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
 
 #tools.WCH_linkE.upload.pattern="{path}{cmd}" -f {upload.config} -c init -c halt -c "program {{build.path}/{build.project_name}.elf}; verify_image {{build.path}/{build.project_name}.elf}; wlink_reset_resume;  exit;"
 

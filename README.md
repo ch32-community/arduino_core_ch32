@@ -90,6 +90,8 @@ Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_cor
 
 Uploads go through a **WCH-LinkE** programmer using the OpenOCD and toolchain builds from [MounRiver Studio (MRS)](http://www.mounriver.com/).
 
+Before programming, a WCH-LinkE upload reads the connected chip's ID and stops, without erasing anything, if it doesn't match the board selected under **Tools → Board**. Each board's accepted IDs are listed as `upload.chip_ids` in `boards.txt`.
+
 <details>
 <summary><b>Windows</b></summary>
 
