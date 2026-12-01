@@ -36,8 +36,8 @@
   Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033
   (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 
-  CH32V20x/V30x do not use the option bytes: they keep EEPROM_FLASH_SIZE (default 1024) bytes in the last
-  page(s) of code flash, see the CH32V20x/CH32V30x section below.
+  The global EEPROM object on CH32V20x/V30x does not use the option bytes: it keeps 1024 bytes in the last
+  pages of code flash, see the code flash backend below. EEPROM_OptionBytes remains available there.
   TODO: Allow larger EEPROM for CH32V10x. Note: User option bytes storage area is 128B
 
   Note: for some board the current Arduino core may have incorrect latency set
@@ -57,50 +57,21 @@
 */
 #include <EEPROM.h>
 
-#define OB_AVAIL_DATA_START 8  // valid for CH32V003; how about others? (same for X03x, V20x, V30x, V31x)
+#define OB_AVAIL_DATA_START 8  // first half-word after the 16 configuration bytes (same for all supported chips)
 
-#if defined(EEPROM_IN_CODE_FLASH)
+#if defined(CH32V20x) || defined(CH32V30x)
 /*
-  CH32V20x/CH32V30x (issue #75): the 128B option byte area only gives 58 usable bytes and needs option byte
-  erase/rewrite of RDPR/USER/WRPR on every commit. Instead, like the original WCH core (openwch/arduino_core_ch32),
-  the last EEPROM_FLASH_SIZE bytes of code flash (as configured by upload.maximum_size) are used.
-  Erase/program uses the 256-byte fast page functions, which are identical in ch32v20x_flash.c and
-  ch32v30x_flash.c (except FLASH_Lock_Fast(), see below).
-  - Only 256-byte pages whose content changed are erased and rewritten (less wear, faster commit).
+  CH32V20x/V30x flash writes
   - Above 120 MHz HCLK must be halved while the flash is erased or programmed (shared V2x/V3x RM, flash chapter).
-    Interrupts are disabled for one 256-byte page at a time (~18 ms on a V307); millis()/micros() miss
-    the ticks of that time, so they fall behind by the total write time.
-  - begin() refuses to use the area (length() == 0) when the sketch itself extends into it.
-  - The data survives a re-upload only if the uploader does not mass-erase the chip.
+    Interrupts are disabled for that time; millis()/micros() run at half rate for those few milliseconds.
+    Any byte still in a UART shift register is sent first, as halving HCLK also halves the baudrate.
+  - FLASH_Lock_Fast() sets LOCK on V20x but only FLOCK on V30x, so both are set when done.
 */
-#define EEPROM_FAST_PAGE 256
-
-extern "C" char __FLASH_SIZE[];                     // --defsym from platform.txt (upload.maximum_size)
-extern "C" char _data_lma[], _data_vma[], _edata[]; // from Link.ld
-
-// Offset of the EEPROM area from the start of code flash
-static inline uint32_t eepromOffset(void)
-{
-  return (uint32_t)__FLASH_SIZE - EEPROM_FLASH_SIZE;
-}
-
-// Address used for access: FLASH_BASE is the 0x08000000 alias of code flash
-static inline uint32_t eepromAddr(void)
-{
-  return FLASH_BASE + eepromOffset();
-}
-
-// true when the flash image (text + rodata + .data init values) ends below the EEPROM area.
-// Link.ld places the image at 0x00000000 (not at the FLASH_BASE alias), so compare offsets.
-static bool eepromAreaFree(void)
-{
-  uint32_t imageEnd = (uint32_t)_data_lma + (uint32_t)(_edata - _data_vma);
-  return imageEnd <= eepromOffset();
-}
+namespace {
 
 // Let any byte in a UART shift register finish before HCLK (and so PCLK/baudrate) is halved.
 // Only UARTs whose clock is enabled are touched, so absent ones (e.g. UART6-8 on a V303) are never read.
-static void eepromWaitUartsIdle(void)
+void waitUartsIdle(void)
 {
   static const struct { USART_TypeDef *uart; volatile uint32_t *enr; uint32_t bit; } uarts[] = {
     { USART1, &RCC->APB2PCENR, RCC_APB2Periph_USART1 },
@@ -124,56 +95,46 @@ static void eepromWaitUartsIdle(void)
   }
 }
 
-// Erases and programs one 256-byte page. Above 120 MHz HCLK is halved and interrupts are off for
-// just this page (~18 ms on a V307), not for the whole commit.
-static void eepromWritePage(uint32_t pageAddr, const uint8_t *src)
-{
-  const uint32_t cfgr0 = RCC->CFGR0;
-  const bool halve = SystemCoreClock > 120000000UL;
-  uint32_t gintenr = 0;
+// Halves HCLK above 120 MHz for the lifetime of the object, restoring clock and interrupt state afterwards
+class FlashWriteClock {
+  public:
+    FlashWriteClock() : _cfgr0(RCC->CFGR0), _halve(SystemCoreClock > 120000000UL) {
+      if (_halve) {
+        waitUartsIdle();
+        __asm__ volatile ("csrr %0, mstatus" : "=r"(_mstatus));   // remember caller's MIE state
+        noInterrupts();
+        RCC->CFGR0 = (_cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
+      }
+    }
+    ~FlashWriteClock() {
+      if (_halve) {
+        RCC->CFGR0 = _cfgr0;
+        if (_mstatus & 0x8)    // MIE
+          interrupts();
+      }
+    }
+    FlashWriteClock(const FlashWriteClock &) = delete;
+    FlashWriteClock &operator=(const FlashWriteClock &) = delete;
+  private:
+    uint32_t _cfgr0;
+    uint32_t _mstatus = 0;
+    bool _halve;
+};
 
-  if (halve) {
-    eepromWaitUartsIdle();
-    // Remember the caller's interrupt state. Sketches run in user mode, where mstatus cannot be
-    // read (it traps); CSR 0x800 (gintenr) is QingKe's user-mode view of its MIE/MPIE bits,
-    // the same register __enable_irq()/__disable_irq() write.
-    __asm__ volatile ("csrr %0, 0x800" : "=r"(gintenr));
-    noInterrupts();
-    RCC->CFGR0 = (cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
-  }
-  FLASH_ErasePage_Fast(pageAddr);
-  FLASH_ProgramPage_Fast(pageAddr, (uint32_t *)src);
-  if (halve) {
-    RCC->CFGR0 = cfgr0;
-    if (gintenr & 0x8)    // MIE
-      interrupts();
-  }
+// Option byte data half-word: value in the low byte, its inverse in the high byte (as FLASH_ProgramOptionByteData() does)
+inline uint16_t obWord(uint8_t v)
+{
+  return (uint16_t)(((uint16_t)(uint8_t)~v << 8) | v);
 }
 
-static bool eepromCommitFlash(const uint8_t *data, size_t size)
-{
-  const uint32_t addr = eepromAddr();
-  FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
-  for (uint32_t p = 0; p < size; p += EEPROM_FAST_PAGE) {
-    if (memcmp(data + p, (const void *)(addr + p), EEPROM_FAST_PAGE) == 0)
-      continue;     // page unchanged, save an erase cycle
-    eepromWritePage(addr + p, data + p);
-  }
-  // V20x FLASH_Lock_Fast() sets LOCK, V30x sets only FLOCK: set both so neither stays unlocked
-  FLASH_Lock_Fast();
-  FLASH_Lock();
-  return memcmp(data, (const void *)addr, size) == 0;
-}
+} // namespace
 #endif
 
-EEPROMClass::EEPROMClass(void) {
-}
 
-EEPROMClass::~EEPROMClass() {
-  end();
-}
-
-uint32_t EEPROMClass::ReadOptionBytes()
+/*
+  Option bytes backend
+*/
+uint32_t EEPROM_ReadOptionBytes(void)
 { // Read data0 and data1 option bytes
   // These bytes are special, as in that they are 16-bit words, each having their value in the first byte and the inverse value as second byte.
   // Their registers are automatically filled at boot time, so they can be read before calling EEPROM.begin();
@@ -184,82 +145,22 @@ uint32_t EEPROMClass::ReadOptionBytes()
    return uRes;
 }
 
-
-void EEPROMClass::begin(void)
+void EEPROM_OptionBytes::load(uint8_t *data)
 {
-#if defined(EEPROM_IN_CODE_FLASH)
-  if(_size == 0)
-  {
-    if(!eepromAreaFree())
-      return;       // sketch reaches into the EEPROM area: leave length() == 0
-    _size = _capacity;
-    memcpy(_data, (const void *)eepromAddr(), _size);
-  }
-#else
-  if(_size == 0)
-  {
-    _size = _capacity;
-
-    // Copy data from the option byte words
-    // Using a simple (uint8_t) cast will ignore the inversed value in the second half-word
-    uint16_t *ob16p=(uint16_t *)OB_BASE;
-    _data[0]=(uint8_t)ob16p[2];   // simple cast ignores the inversed second half-word
-    _data[1]=(uint8_t)ob16p[3];   // simple cast ignores the inversed second half-word
-    for(size_t i=2; i<_size; i++)
-      _data[i]=(uint8_t)ob16p[OB_AVAIL_DATA_START+(i-2)];
-  }
-#endif
-  _dirty = false;
+  // Copy data from the option byte words
+  // Using a simple (uint8_t) cast will ignore the inversed value in the second half-word
+  const volatile uint16_t *ob16p=(const volatile uint16_t *)OB_BASE;
+  data[0]=(uint8_t)ob16p[2];
+  data[1]=(uint8_t)ob16p[3];
+  for(size_t i=2; i<capacity; i++)
+    data[i]=(uint8_t)ob16p[(OB_AVAIL_DATA_START-2)+i];
 }
 
-
-uint8_t * EEPROMClass::getDataPtr() {
-  _dirty = true;
-  return _size ? _data : nullptr;
-}
-
-uint8_t const * EEPROMClass::getConstDataPtr() const {
-  return _size ? _data : nullptr;
-}
-
-uint8_t EEPROMClass::read( int const idx ) {
-  if(idx>=0 && (size_t)idx<_size)
-    return(_data[idx]);
-  return(0);
-}
-
-void EEPROMClass::write( int const idx, uint8_t  const val ) {
-  if(idx>=0 && ((size_t)idx<_size) && _data[idx]!=val) {
-    _dirty = true;
-    _data[idx]=val;
-  }
-}
-
-void EEPROMClass::erase(void) {
-  _dirty = true;
-  for (size_t i=0;i<_size; i++)
-    _data[i]=0xFF;
-}
-
-
-bool EEPROMClass::commit()
-{ // Write the _data array to the available area for option bytes
+bool EEPROM_OptionBytes::store(const uint8_t *data)
+{ // Write the data array to the available area for option bytes
   // Based on example code https://github.com/cnlohr/ch32v003fun/tree/master/examples/optiondata by @cnlohr
-#if defined(EEPROM_IN_CODE_FLASH)
-  if(!_dirty)
-    return(true);
-  if(_size == 0)
-    return(false);
-  bool ok = eepromCommitFlash(_data, _size);
-  if(ok)
-    _dirty = false;
-  return(ok);
-#else
-  if(!_dirty || _size == 0)
-    return(true);
-
   volatile uint16_t hold[8]; 		// array to hold reserved values while erasing
-  // The entire 64 byte data block of the "User-selected words" will be erased
+  // The entire data block of the "User-selected words" will be erased
   // so we need to keep a copy of the reserved content for re-writing after erase.
   // Save a few (20) bytes code space by moving 32 bits at a time.
   //  hold[0]=OB->RDPR;       // reserved for read protection
@@ -273,9 +174,18 @@ bool EEPROMClass::commit()
   uint32_t *hold32p=(uint32_t *)hold;
   uint32_t *ob32p=(uint32_t *)OB_BASE;
   hold32p[0]=ob32p[0];    // Copy RDPR and USER
-  hold32p[1]=_data[0]+(_data[1]<<16);	// Copy in the two Data values that are not reserved
+#if defined(CH32V20x) || defined(CH32V30x)
+  hold[2]=obWord(data[0]);  // Data0/Data1 with explicit inverse, as the V20x/V30x SDK does
+  hold[3]=obWord(data[1]);
+#else
+  hold32p[1]=data[0]+(data[1]<<16);	// Copy in the two Data values that are not reserved
+#endif
   hold32p[2]=ob32p[2];    // Copy WRPR0 and WEPR1
   hold32p[3]=ob32p[3];    // Copy reserved WRPR2 and WEPR3
+
+#if defined(CH32V20x) || defined(CH32V30x)
+  FlashWriteClock clock;              // HCLK/2 above 120 MHz until the end of this function
+#endif
 
   // Unlock both the general Flash and the User-selected words
   FLASH->KEYR = FLASH_KEY1;
@@ -283,61 +193,127 @@ bool EEPROMClass::commit()
   FLASH->OBKEYR = FLASH_KEY1;
   FLASH->OBKEYR = FLASH_KEY2;
 
-  FLASH->CTLR |= CR_OPTER_Set;        // OBER RW Perform user-selected word erasure	
+  FLASH->CTLR |= CR_OPTER_Set;        // OBER RW Perform user-selected word erasure
   FLASH->CTLR |= CR_STRT_Set;         // STRT RW1 Start. Set 1 to start an erase action,hw automatically clears to 0
   while (FLASH->STATR & FLASH_BUSY);  // Wait for flash operation to be done
-  FLASH->CTLR &= CR_OPTER_Reset;      // Disable erasure mode	
+  FLASH->CTLR &= CR_OPTER_Reset;      // Disable erasure mode
 
   // Write the held values back one-by-one
   FLASH->CTLR |= CR_OPTPG_Set;   			// OBG  RW Perform user-selected word programming
-  uint16_t *ob16p=(uint16_t *)OB_BASE;
+  volatile uint16_t *ob16p=(volatile uint16_t *)OB_BASE;
   for (size_t i=0;i<sizeof(hold)/sizeof(hold[0]); i++) {
     ob16p[i]=hold[i];
     while (FLASH->STATR & FLASH_BUSY);	// Wait for flash operation to be done
   }
 
   // Then write the remainder of the data block
-  // Note that when a byte is written as a word, it automatically gets its inverse value as second byte
-  if(_size)
-  {
 #if defined(CH32VM00X) || defined(CH32X035)
-    // To write to the larger 256B option byte area of V00X, we use fast page programming as shown by EVT EXAM code
-    // (see FLASH_OptionBytePR() in /EVT/EXAM/SRC/Peripheral/src/ch32v00X_flash.c)
-    // Tested OK for V002/V006. X035 seems similar, but first needs testing 
-    FLASH_Unlock_Fast();
-    FLASH_BufReset();
-    for (size_t i=2;i<_size; i++) {
-      uint32_t val;
-      val=_data[i+1]<<16 | _data[i];
-      FLASH_BufLoad((OB_BASE + (OB_AVAIL_DATA_START + (i-2))*2), val);
-      i++;
-    }
-    FLASH_ProgramPage_Fast(OB_BASE);
-    FLASH_Lock_Fast();    
-#else
-    uint16_t *ob16p=(uint16_t *)OB_BASE;
-    for (size_t i=2;i<_size; i++) {
-      if(_data[i]!=0xFF) {
-        ob16p[OB_AVAIL_DATA_START+(i-2)]=_data[i];
-        while (FLASH->STATR & FLASH_BUSY);	// Wait for flash operation to be done
-      }
-    }
-#endif
+  // To write to the larger 256B option byte area of V00X, we use fast page programming as shown by EVT EXAM code
+  // (see FLASH_OptionBytePR() in /EVT/EXAM/SRC/Peripheral/src/ch32v00X_flash.c)
+  // Tested OK for V002/V006. X035 seems similar, but first needs testing
+  FLASH_Unlock_Fast();
+  FLASH_BufReset();
+  for (size_t i=2;i<capacity; i+=2) {
+    uint32_t val=data[i+1]<<16 | data[i];
+    FLASH_BufLoad((OB_BASE + (OB_AVAIL_DATA_START + (i-2))*2), val);
   }
+  FLASH_ProgramPage_Fast(OB_BASE);
+  FLASH_Lock_Fast();
+#elif defined(CH32V20x) || defined(CH32V30x)
+  // Standard half-word option byte programming, value plus explicit inverse (fast mode is not supported here)
+  for (size_t i=2;i<capacity; i++) {
+    if(data[i]!=0xFF) {
+      ob16p[(OB_AVAIL_DATA_START-2)+i]=obWord(data[i]);
+      while (FLASH->STATR & FLASH_BUSY);
+    }
+  }
+#else
+  // Note that when a byte is written as a word, it automatically gets its inverse value as second byte
+  for (size_t i=2;i<capacity; i++) {
+    if(data[i]!=0xFF) {
+      ob16p[(OB_AVAIL_DATA_START-2)+i]=data[i];
+      while (FLASH->STATR & FLASH_BUSY);	// Wait for flash operation to be done
+    }
+  }
+#endif
 
   FLASH->CTLR &= CR_OPTPG_Reset;			// Disable programming mode
   FLASH->CTLR|=CR_LOCK_Set;				// Lock flash memories again
+
+  // Verify: the low byte of every half-word must hold the value
+  if((uint8_t)ob16p[2]!=data[0] || (uint8_t)ob16p[3]!=data[1])
+    return(false);
+  for (size_t i=2;i<capacity; i++)
+    if((uint8_t)ob16p[(OB_AVAIL_DATA_START-2)+i]!=data[i])
+      return(false);
   return(true);
+}
+
+
+#if defined(EEPROM_HAS_CODE_FLASH)
+/*
+  Code flash backend (CH32V20x/V30x, issue #75)
+  The option byte area of these chips only gives 58 usable bytes and needs RDPR/USER/WRPR to be erased
+  and rewritten on every commit. Like upstream openwch/arduino_core_ch32, the default EEPROM is kept in
+  the last 1 KB of code flash (as configured by upload.maximum_size) instead. Erase/program uses the
+  256-byte fast page functions, which are identical in ch32v20x_flash.c and ch32v30x_flash.c.
+  - Only 256-byte pages whose content changed are erased and rewritten (less wear, faster commit).
+  - available() is false when the sketch itself extends into the area.
+  - The data survives a re-upload only if the uploader does not mass-erase the chip.
+*/
+extern "C" char __FLASH_SIZE[];                     // --defsym from platform.txt (upload.maximum_size)
+extern "C" char _data_lma[], _data_vma[], _edata[]; // from Link.ld
+
+namespace EEPROM_detail {
+
+// Offset of the area from the start of code flash
+static inline uint32_t areaOffset(uint32_t fromEnd)
+{
+  return (uint32_t)__FLASH_SIZE - fromEnd;
+}
+
+// Address used for access: FLASH_BASE is the 0x08000000 alias of code flash
+static inline uint32_t areaAddr(uint32_t fromEnd)
+{
+  return FLASH_BASE + areaOffset(fromEnd);
+}
+
+// True when the area lies within flash and above the flash image (text + rodata + .data init values).
+// Link.ld places the image at 0x00000000 (not at the FLASH_BASE alias), so offsets are compared.
+bool codeFlashAvailable(uint32_t fromEnd)
+{
+  if (fromEnd > (uint32_t)__FLASH_SIZE)
+    return false;
+  uint32_t imageEnd = (uint32_t)_data_lma + (uint32_t)(_edata - _data_vma);
+  return imageEnd <= areaOffset(fromEnd);
+}
+
+void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size)
+{
+  memcpy(data, (const void *)areaAddr(fromEnd), size);
+}
+
+bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size)
+{
+  const uint32_t addr = areaAddr(fromEnd);
+  {
+    FlashWriteClock clock;  // HCLK/2 above 120 MHz while writing
+    FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
+    for (uint32_t p = 0; p < size; p += EEPROM_FLASH_PAGE) {
+      if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_PAGE) == 0)
+        continue;     // page unchanged, save an erase cycle
+      FLASH_ErasePage_Fast(addr + p);
+      FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p));
+    }
+    FLASH_Lock_Fast();
+    FLASH_Lock();
+  }
+  return memcmp(data, (const void *)addr, size) == 0;
+}
+
+} // namespace EEPROM_detail
 #endif
-}
 
-bool EEPROMClass::end() {
-  bool retval;
-
-  retval = commit();
-  _size = 0;
-  return(retval);
-}
 
 #if !defined(NO_GLOBAL_INSTANCES) && !defined(NO_GLOBAL_EEPROM)
 EEPROMClass EEPROM;

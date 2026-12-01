@@ -1,11 +1,13 @@
 /*
   EEPROM - Enables reading and writing to non-volatile storage in the processor.
   
-  Uses the Option bytes area in Flash to emulate EEPROM.
-  On the CH32V003 there are 2+24 bytes available. 
-  The first two bytes are Option bytes data0 and data1.
-  All bytes are copied to a 26-byte long byte array in RAM.
-  After changing a value the commit() method is used to write flash.
+  Emulates EEPROM in flash. The storage location is chosen by a backend:
+   - EEPROM_OptionBytes: the user option bytes area (all chips). On the CH32V003 there are 2+24 bytes
+     available; the first two bytes are Option bytes data0 and data1.
+   - EEPROM_CodeFlash<Size, OffsetFromEnd>: pages at the end of code flash (CH32V20x/V30x).
+  All bytes are copied to a byte array in RAM. After changing a value the commit() method is used to write flash.
+  The global EEPROM object uses the default backend of the chip; a sketch can declare its own
+  EEPROMStore<Backend> objects to choose another location or size.
 
   Ported by Maxint R&D to CH32, based on multiple sources.
   Tested on CH32V003 using Arduino IDE 2.3.2 and OpenWCH core 1.0.4. 
@@ -34,57 +36,139 @@
 
 // Required definitions copied from /system/CH32V00x/SRC/Peripheral/src/ch32v00x_flash.c
 /* Flash Control Register bits */
-//#define CR_PG_Set                  ((uint32_t)0x00000001)
-//#define CR_PG_Reset                ((uint32_t)0xFFFFFFFE)
-//#define CR_PER_Set                 ((uint32_t)0x00000002)
-//#define CR_PER_Reset               ((uint32_t)0xFFFFFFFD)
-//#define CR_MER_Set                 ((uint32_t)0x00000004)
-//#define CR_MER_Reset               ((uint32_t)0xFFFFFFFB)
 #define CR_OPTPG_Set               ((uint32_t)0x00000010)
 #define CR_OPTPG_Reset             ((uint32_t)0xFFFFFFEF)
 #define CR_OPTER_Set               ((uint32_t)0x00000020)
 #define CR_OPTER_Reset             ((uint32_t)0xFFFFFFDF)
 #define CR_STRT_Set                ((uint32_t)0x00000040)
 #define CR_LOCK_Set                ((uint32_t)0x00000080)
-//#define CR_PAGE_PG                 ((uint32_t)0x00010000)
-//#define CR_PAGE_ER                 ((uint32_t)0x00020000)
-//#define CR_BUF_LOAD                ((uint32_t)0x00040000)
-//#define CR_BUF_RST                 ((uint32_t)0x00080000)
-
-// CH32V20x/V30x keep the emulated EEPROM in code flash instead of the option bytes
-#if defined(CH32V20x) || defined(CH32V30x)
-  #define EEPROM_IN_CODE_FLASH
-  // Fixed size: EEPROM.cpp is compiled separately from the sketch, so a sketch-level #define would
-  // make the sketch and the library disagree on the size of the EEPROM object.
-  #define EEPROM_FLASH_SIZE 1024
-#endif
 
 /* FLASH Keys */
-//#define RDP_Key                    ((uint16_t)0x00A5)
 #define FLASH_KEY1                 ((uint32_t)0x45670123)
 #define FLASH_KEY2                 ((uint32_t)0xCDEF89AB)
 
+/*
+  Storage backends
+  ----------------
+  A backend tells EEPROMStore where its bytes live. It provides:
+    static constexpr size_t capacity;          number of bytes
+    static bool available(void);               false if the storage cannot be used
+    static void load(uint8_t *data);           copy capacity bytes from storage into data
+    static bool store(const uint8_t *data);    write capacity bytes to storage, true if verified
+  Two EEPROMStore objects with the same backend share (and overwrite) the same storage.
+*/
 
-class EEPROMClass {
+// User option bytes area at 0x1FFFF800 (all chips). Each data byte is stored with its inverse.
+// Survives uploading a new sketch, but every commit() also rewrites the chip's read protection,
+// write protection and user configuration bytes.
+struct EEPROM_OptionBytes {
+#if defined(CH32VM00X) || defined(CH32X035)
+  static constexpr size_t capacity = 122;   // 256B area: 2 + (256-16)/2
+#elif defined(CH32V20x) || defined(CH32V30x)
+  static constexpr size_t capacity = 58;    // 128B area: 2 + (128-16)/2  (not yet verified on hardware)
+#else
+  static constexpr size_t capacity = 26;    // 64B area on CH32V003: 2 + (64-16)/2
+#endif
+  static bool available(void) { return true; }
+  static void load(uint8_t *data);
+  static bool store(const uint8_t *data);
+};
+
+#if defined(CH32V20x) || defined(CH32V30x)
+#define EEPROM_HAS_CODE_FLASH
+#define EEPROM_FLASH_PAGE 256     // fast erase/program page size
+
+namespace EEPROM_detail {
+  // fromEnd: distance in bytes from the end of code flash (upload.maximum_size) to the start of the area
+  bool codeFlashAvailable(uint32_t fromEnd);
+  void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size);
+  bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size);
+}
+
+// Size bytes at the end of code flash, OffsetFromEnd bytes below the end. Both multiples of 256.
+// E.g. EEPROM_CodeFlash<1024> is the last 1 KB, EEPROM_CodeFlash<512, 1024> the 512 bytes below that.
+// Only pages that changed are erased and rewritten. The data survives uploading a new sketch only
+// if the uploader does not erase the whole chip.
+template<size_t Size = 1024, size_t OffsetFromEnd = 0>
+struct EEPROM_CodeFlash {
+  static_assert(Size > 0 && Size % EEPROM_FLASH_PAGE == 0, "EEPROM_CodeFlash: Size must be a non-zero multiple of 256");
+  static_assert(OffsetFromEnd % EEPROM_FLASH_PAGE == 0, "EEPROM_CodeFlash: OffsetFromEnd must be a multiple of 256");
+  static constexpr size_t capacity = Size;
+  static bool available(void) { return EEPROM_detail::codeFlashAvailable(Size + OffsetFromEnd); }
+  static void load(uint8_t *data) { EEPROM_detail::codeFlashLoad(Size + OffsetFromEnd, data, Size); }
+  static bool store(const uint8_t *data) { return EEPROM_detail::codeFlashStore(Size + OffsetFromEnd, data, Size); }
+};
+#endif
+
+uint32_t EEPROM_ReadOptionBytes(void);
+
+/*
+  EEPROMStore<Backend>: the EEPROM API, with a RAM copy of the storage (no heap).
+  begin() loads the RAM copy, read()/write()/get()/put() use it, commit() writes it back.
+  There is no destructor: an unused global EEPROM object is then removed by the linker,
+  so declaring your own EEPROMStore costs no RAM for the global one.
+*/
+template<class Backend>
+class EEPROMStore {
   public:
-    EEPROMClass(void);
-    ~EEPROMClass(void);
+    static constexpr size_t capacity = Backend::capacity;
 
-    void begin(void);
+    constexpr EEPROMStore(void) {}
 
-    uint8_t * getDataPtr();
-    uint8_t const * getConstDataPtr() const;
-    uint32_t ReadOptionBytes(void);   // return data0 and data1 option bytes including their inversed values
+    void begin(void) {
+      if (_size == 0) {
+        if (!Backend::available())
+          return;           // length() stays 0, commit() returns false
+        Backend::load(_data);
+        _size = capacity;
+      }
+      _dirty = false;
+    }
 
-    uint8_t read( int const idx );
-    void write( int const idx, uint8_t const val);     // requires commit() to make data stick
-    void update( int const idx, uint8_t const val) { write(idx, val); };     // alias for write. added for compatibility
-    void erase(void);     // requires commit() to make data stick
+    uint8_t * getDataPtr() { _dirty = true; return _size ? _data : nullptr; }
+    uint8_t const * getConstDataPtr() const { return _size ? _data : nullptr; }
 
-    bool commit(void);
-    bool end(void);
+    // return data0 and data1 option bytes including their inversed values
+    static uint32_t ReadOptionBytes(void) { return EEPROM_ReadOptionBytes(); }
 
-    template<typename T> 
+    uint8_t read(int const idx) {
+      if (idx >= 0 && (size_t)idx < _size)
+        return _data[idx];
+      return 0;
+    }
+
+    // requires commit() to make data stick
+    void write(int const idx, uint8_t const val) {
+      if (idx >= 0 && (size_t)idx < _size && _data[idx] != val) {
+        _dirty = true;
+        _data[idx] = val;
+      }
+    }
+    void update(int const idx, uint8_t const val) { write(idx, val); }   // alias for write, added for compatibility
+
+    // requires commit() to make data stick
+    void erase(void) {
+      _dirty = true;
+      for (size_t i = 0; i < _size; i++)
+        _data[i] = 0xFF;
+    }
+
+    bool commit(void) {
+      if (!_dirty)
+        return true;
+      if (_size == 0 || !Backend::store(_data))
+        return false;
+      _dirty = false;
+      return true;
+    }
+
+    bool end(void) {
+      bool retval = commit();
+      _size = 0;
+      return retval;
+    }
+
+    template<typename T>
     T &get(int const address, T &t) {
       if (address < 0 || address + sizeof(T) > _size)
         return t;
@@ -92,7 +176,7 @@ class EEPROMClass {
       return t;
     }
 
-    template<typename T> 
+    template<typename T>
     const T &put(int const address, const T &t) {
       if (address < 0 || address + sizeof(T) > _size)
         return t;
@@ -103,26 +187,24 @@ class EEPROMClass {
       return t;
     }
 
-    size_t length() {return _size;}
+    size_t length() { return _size; }
 
-    uint8_t& operator[](int const address) {return getDataPtr()[address];}
-    uint8_t const & operator[](int const address) const {return getConstDataPtr()[address];}
+    uint8_t& operator[](int const address) { return getDataPtr()[address]; }
+    uint8_t const & operator[](int const address) const { return getConstDataPtr()[address]; }
 
   protected:
-#if defined(EEPROM_IN_CODE_FLASH)
-    // CH32V20x/V30x: EEPROM is kept in the last EEPROM_FLASH_SIZE bytes of code flash (see EEPROM.cpp).
-    // Must be a non-zero multiple of the 256-byte fast-erase page. Default matches the original WCH core (1 KB).
-    static_assert(EEPROM_FLASH_SIZE > 0 && (EEPROM_FLASH_SIZE % 256) == 0, "EEPROM_FLASH_SIZE must be a multiple of 256");
-    static constexpr size_t _capacity = EEPROM_FLASH_SIZE;
-#elif defined(CH32VM00X) ||  defined(CH32X035)
-    static constexpr size_t _capacity = 122;   // Option bytes available on CH32V002/V006, CH32X035/X033: 256- 16 = 240; 240/2=120, 2+120=122
-#else
-    static constexpr size_t _capacity = 26;   // Option bytes available on CH32V003: 64 - 16 = 48; 48/2=24, 2+24=26
-#endif
-    alignas(4) uint8_t _data[_capacity];      // word aligned: commit() hands it to the flash driver as uint32_t*
+    alignas(4) uint8_t _data[capacity] = {};    // word aligned: the code flash backend programs it as uint32_t words
     bool _dirty = false;
     size_t _size = 0;
 };
+
+// Default backend of the global EEPROM object
+#if defined(EEPROM_HAS_CODE_FLASH)
+using EEPROM_DefaultBackend = EEPROM_CodeFlash<>;   // last 1 KB of code flash
+#else
+using EEPROM_DefaultBackend = EEPROM_OptionBytes;
+#endif
+using EEPROMClass = EEPROMStore<EEPROM_DefaultBackend>;
 
 #if !defined(NO_GLOBAL_INSTANCES) && !defined(NO_GLOBAL_EEPROM)
 extern EEPROMClass EEPROM;

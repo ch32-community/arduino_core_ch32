@@ -13,6 +13,8 @@ Ported to CH32 by Maxint R&D, based on multiple sources:
 ## Table of contents
 - [CH32V003 emulated EEPROM](#ch32v003-emulated-eeprom)
 - [CH32 boards with larger emulated EEPROM](#ch32-boards-with-larger-emulated-eeprom)
+- [CH32V20x/CH32V30x emulated EEPROM in code flash](#ch32v20xch32v30x-emulated-eeprom-in-code-flash)
+- [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored)
 - [How to use this library](#how-to-use-this-library)
 - [Library functions](#library-functions)
 - [Features & limitations](#features--limitations)
@@ -56,11 +58,11 @@ Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033.
 Future releases of this library may support other CH32 processors and allow for larger memory sizes.
 
 ### CH32V20x/CH32V30x emulated EEPROM in code flash
-The CH32V20x (e.g. CH32V203) and CH32V30x (e.g. CH32V307) do not use the option bytes. Instead the library keeps 1024 bytes of EEPROM in the
+On the CH32V20x (e.g. CH32V203) and CH32V30x (e.g. CH32V307) the global `EEPROM` object does not use the option bytes. Instead it keeps 1024 bytes of EEPROM in the
 last 1 KB of code flash, as set by the board's flash size (`upload.maximum_size`). This is the same location as
 the original WCH core (openwch/arduino_core_ch32), so data written by either version is read back by the other.
  - `EEPROM.length()` returns 1024.
- - The whole buffer is held in RAM (statically, no heap), so the library uses 1 KB of SRAM on these chips.
+ - The whole buffer is held in RAM (statically, no heap), so the global `EEPROM` object uses 1 KB of SRAM on these chips when the sketch uses it.
  - `commit()` only erases and rewrites the 256-byte flash pages that changed, and verifies the result. It returns `false` on failure.
  - If the sketch is so large that it reaches into the last 1 KB of flash, `begin()` leaves `length()` at 0 and `commit()` returns `false`.
  - When the CPU runs above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires.
@@ -68,6 +70,42 @@ the original WCH core (openwch/arduino_core_ch32), so data written by either ver
    fall behind by the time spent writing, and serial data received during that time is lost.
  - Writing takes about 18 ms per changed 256-byte page (measured on a CH32V307), so a full 1 KB `commit()` takes about 75 ms.
  - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.
+ - The option bytes can still be used on these chips, see below.
+
+### Choosing where EEPROM is stored
+The global `EEPROM` object uses the default storage of the chip. A sketch can also declare its own EEPROM objects
+with a storage *backend* of its choice. The backend is a template parameter, so the choice is made when the sketch
+is compiled and only the code of the backends that are used ends up in flash.
+
+```cpp
+#include <EEPROM.h>
+
+EEPROMStore<EEPROM_OptionBytes> settings;              // option bytes, all chips
+EEPROMStore<EEPROM_CodeFlash<2048, 1024>> logbook;     // CH32V20x/V30x: 2 KB, 1 KB below the end of code flash
+
+void setup() {
+  settings.begin();
+  logbook.begin();
+  settings.write(2, 42);
+  settings.commit();
+}
+```
+
+Each object has the same functions as `EEPROM` (`begin()`, `read()`, `write()`, `get()`, `put()`, `commit()`, ...).
+
+| Backend | Chips | Size | Notes |
+|---|---|---|---|
+| `EEPROM_OptionBytes` | all | 26 B (V003 and others), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. **Not yet tested on V20x/V30x hardware.** |
+| `EEPROM_CodeFlash<Size, OffsetFromEnd>` | V20x, V30x | `Size` bytes (multiple of 256, default 1024) | Stored `OffsetFromEnd` bytes (multiple of 256, default 0) below the end of code flash. Only changed 256-byte pages are rewritten. Kept across uploads only if the uploader does not erase the whole chip. |
+
+Things to keep in mind:
+ - Each object holds a RAM copy of its storage. An object that the sketch never uses, including the global `EEPROM`, takes no RAM.
+ - Two objects with the same backend share the same storage and overwrite each other's data. Give code flash areas different `OffsetFromEnd` values so they do not overlap; the global `EEPROM` uses the last 1 KB (`EEPROM_CodeFlash<1024, 0>`).
+ - Set the size and location with the template, not with a `#define` in the sketch: the library's `.cpp` file is compiled separately and would not see it.
+ - `EEPROM_HAS_CODE_FLASH` is defined on chips that support `EEPROM_CodeFlash`, so a sketch can use `#if defined(EEPROM_HAS_CODE_FLASH)`.
+ - `EEPROMClass` is the type of the global `EEPROM` object, so existing sketches that use it keep working.
+
+See the [eeprom_backends example](examples/eeprom_backends/eeprom_backends.ino), which also serves as a hardware test.
 
 ### **How to use this library**
 To use the library in your sketch you'll need to reference the library header file. You do this by adding an include directive to the top of your sketch. The library provides a global object variable named `EEPROM`. You use this object to access the library functions that are listed below.
@@ -108,7 +146,7 @@ This method does not return any value.
 
 The EEPROM object uses a RAM memory buffer to allow speedy access to its data. After writing data to memory, EEPROM.commit() needs to be called to save the data into permanent storage. 
 
-This method returns the `bool` true value to indicate success. The current implementations uses loops to wait for success.
+This method returns `true` when the data was written and read back correctly, or when there was nothing to write. It returns `false` if writing failed or `begin()` could not open the storage.
 
 #### **`EEPROM.length()`** [[_example_]](examples/eeprom_counter/eeprom_counter.ino)
 
