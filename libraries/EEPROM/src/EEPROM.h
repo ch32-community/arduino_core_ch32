@@ -51,6 +51,14 @@
 //#define CR_BUF_LOAD                ((uint32_t)0x00040000)
 //#define CR_BUF_RST                 ((uint32_t)0x00080000)
 
+// CH32V20x/V30x keep the emulated EEPROM in code flash instead of the option bytes
+#if defined(CH32V20x) || defined(CH32V30x)
+  #define EEPROM_IN_CODE_FLASH
+  #ifndef EEPROM_FLASH_SIZE
+    #define EEPROM_FLASH_SIZE 1024
+  #endif
+#endif
+
 /* FLASH Keys */
 //#define RDP_Key                    ((uint16_t)0x00A5)
 #define FLASH_KEY1                 ((uint32_t)0x45670123)
@@ -101,14 +109,11 @@ class EEPROMClass {
     uint8_t const & operator[](int const address) const {return getConstDataPtr()[address];}
 
   protected:
-#if defined(CH32V20x)
-    // CH32V20x: EEPROM is kept in the last EEPROM_V20X_SIZE bytes of code flash (see EEPROM.cpp).
+#if defined(EEPROM_IN_CODE_FLASH)
+    // CH32V20x/V30x: EEPROM is kept in the last EEPROM_FLASH_SIZE bytes of code flash (see EEPROM.cpp).
     // Must be a non-zero multiple of the 256-byte fast-erase page. Default matches upstream openwch (1 KB).
-  #ifndef EEPROM_V20X_SIZE
-    #define EEPROM_V20X_SIZE 1024
-  #endif
-    static_assert(EEPROM_V20X_SIZE > 0 && (EEPROM_V20X_SIZE % 256) == 0, "EEPROM_V20X_SIZE must be a multiple of 256");
-    static constexpr size_t _capacity = EEPROM_V20X_SIZE;
+    static_assert(EEPROM_FLASH_SIZE > 0 && (EEPROM_FLASH_SIZE % 256) == 0, "EEPROM_FLASH_SIZE must be a multiple of 256");
+    static constexpr size_t _capacity = EEPROM_FLASH_SIZE;
 #elif defined(CH32VM00X) ||  defined(CH32X035)
     static constexpr size_t _capacity = 122;   // Option bytes available on CH32V002/V006, CH32X035/X033: 256- 16 = 240; 240/2=120, 2+120=122
 #else

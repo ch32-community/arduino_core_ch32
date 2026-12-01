@@ -36,7 +36,9 @@
   Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033
   (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 
-  TODO: Allow larger EEPROM for CH32V10x/V20x/V30x/V31x. Note: User option bytes storage area is 128B
+  CH32V20x/V30x do not use the option bytes: they keep EEPROM_FLASH_SIZE (default 1024) bytes in the last
+  page(s) of code flash, see the CH32V20x/CH32V30x section below.
+  TODO: Allow larger EEPROM for CH32V10x. Note: User option bytes storage area is 128B
 
   Note: for some board the current Arduino core may have incorrect latency set
   V00X RM page 242 suggests this:
@@ -57,14 +59,15 @@
 
 #define OB_AVAIL_DATA_START 8  // valid for CH32V003; how about others? (same for X03x, V20x, V30x, V31x)
 
-#if defined(CH32V20x)
+#if defined(EEPROM_IN_CODE_FLASH)
 /*
-  CH32V20x (issue #75): the 128B option byte area only gives 58 usable bytes and needs option byte
+  CH32V20x/CH32V30x (issue #75): the 128B option byte area only gives 58 usable bytes and needs option byte
   erase/rewrite of RDPR/USER/WRPR on every commit. Instead, like upstream openwch/arduino_core_ch32,
-  the last EEPROM_V20X_SIZE bytes of code flash (as configured by upload.maximum_size) are used.
-  Erase/program uses the 256-byte fast page functions of ch32v20x_flash.c.
+  the last EEPROM_FLASH_SIZE bytes of code flash (as configured by upload.maximum_size) are used.
+  Erase/program uses the 256-byte fast page functions, which are identical in ch32v20x_flash.c and
+  ch32v30x_flash.c (except FLASH_Lock_Fast(), see below).
   - Only 256-byte pages whose content changed are erased and rewritten (less wear, faster commit).
-  - Above 120 MHz HCLK must be halved while the flash is erased or programmed (CH32V20x RM, flash chapter).
+  - Above 120 MHz HCLK must be halved while the flash is erased or programmed (shared V2x/V3x RM, flash chapter).
     Interrupts are disabled for that time; millis()/micros() run at half rate for those few milliseconds.
   - begin() refuses to use the area (length() == 0) when the sketch itself extends into it.
   - The data survives a re-upload only if the uploader does not mass-erase the chip.
@@ -74,30 +77,53 @@
 extern "C" char __FLASH_SIZE[];                     // --defsym from platform.txt (upload.maximum_size)
 extern "C" char _data_lma[], _data_vma[], _edata[]; // from Link.ld
 
-static inline uint32_t eepromAddr(void)
+// Offset of the EEPROM area from the start of code flash
+static inline uint32_t eepromOffset(void)
 {
-  return FLASH_BASE + (uint32_t)__FLASH_SIZE - EEPROM_V20X_SIZE;
+  return (uint32_t)__FLASH_SIZE - EEPROM_FLASH_SIZE;
 }
 
-// true when the flash image (text + rodata + .data init values) ends below the EEPROM area
+// Address used for access: FLASH_BASE is the 0x08000000 alias of code flash
+static inline uint32_t eepromAddr(void)
+{
+  return FLASH_BASE + eepromOffset();
+}
+
+// true when the flash image (text + rodata + .data init values) ends below the EEPROM area.
+// Link.ld places the image at 0x00000000 (not at the FLASH_BASE alias), so compare offsets.
 static bool eepromAreaFree(void)
 {
   uint32_t imageEnd = (uint32_t)_data_lma + (uint32_t)(_edata - _data_vma);
-  return imageEnd <= eepromAddr();
+  return imageEnd <= eepromOffset();
 }
 
-// Let any byte in a UART shift register finish before HCLK (and so PCLK/baudrate) is halved
+// Let any byte in a UART shift register finish before HCLK (and so PCLK/baudrate) is halved.
+// Only UARTs whose clock is enabled are touched, so absent ones (e.g. UART6-8 on a V303) are never read.
 static void eepromWaitUartsIdle(void)
 {
-  USART_TypeDef * const uarts[] = { USART1, USART2, USART3, UART4 };
-  for (USART_TypeDef *u : uarts) {
+  static const struct { USART_TypeDef *uart; volatile uint32_t *enr; uint32_t bit; } uarts[] = {
+    { USART1, &RCC->APB2PCENR, RCC_APB2Periph_USART1 },
+    { USART2, &RCC->APB1PCENR, RCC_APB1Periph_USART2 },
+    { USART3, &RCC->APB1PCENR, RCC_APB1Periph_USART3 },
+    { UART4,  &RCC->APB1PCENR, RCC_APB1Periph_UART4 },
+#if defined(CH32V30x)
+    { UART5,  &RCC->APB1PCENR, RCC_APB1Periph_UART5 },
+    { UART6,  &RCC->APB1PCENR, RCC_APB1Periph_UART6 },
+    { UART7,  &RCC->APB1PCENR, RCC_APB1Periph_UART7 },
+    { UART8,  &RCC->APB1PCENR, RCC_APB1Periph_UART8 },
+#endif
+  };
+  for (const auto &e : uarts) {
+    if (!(*e.enr & e.bit))
+      continue;
+    USART_TypeDef *u = e.uart;
     if (!(u->CTLR1 & USART_CTLR1_UE) || !(u->CTLR1 & USART_CTLR1_TE))
       continue;
     for (uint32_t t = 0; t < 200000UL && !(u->STATR & USART_STATR_TC); t++);
   }
 }
 
-static bool eepromCommitV20x(const uint8_t *data, size_t size)
+static bool eepromCommitFlash(const uint8_t *data, size_t size)
 {
   const uint32_t addr = eepromAddr();
   const uint32_t cfgr0 = RCC->CFGR0;
@@ -110,14 +136,16 @@ static bool eepromCommitV20x(const uint8_t *data, size_t size)
     noInterrupts();
     RCC->CFGR0 = (cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
   }
-  FLASH_Unlock_Fast();
+  FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
   for (uint32_t p = 0; p < size; p += EEPROM_FAST_PAGE) {
     if (memcmp(data + p, (const void *)(addr + p), EEPROM_FAST_PAGE) == 0)
       continue;     // page unchanged, save an erase cycle
     FLASH_ErasePage_Fast(addr + p);
     FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p));
   }
+  // V20x FLASH_Lock_Fast() sets LOCK, V30x sets only FLOCK: set both so neither stays unlocked
   FLASH_Lock_Fast();
+  FLASH_Lock();
   if (halve) {
     RCC->CFGR0 = cfgr0;
     if (mstatus & 0x8)    // MIE
@@ -148,7 +176,7 @@ uint32_t EEPROMClass::ReadOptionBytes()
 
 void EEPROMClass::begin(void)
 {
-#if defined(CH32V20x)
+#if defined(EEPROM_IN_CODE_FLASH)
   if(_size == 0)
   {
     if(!eepromAreaFree())
@@ -206,12 +234,12 @@ void EEPROMClass::erase(void) {
 bool EEPROMClass::commit()
 { // Write the _data array to the available area for option bytes
   // Based on example code https://github.com/cnlohr/ch32v003fun/tree/master/examples/optiondata by @cnlohr
-#if defined(CH32V20x)
+#if defined(EEPROM_IN_CODE_FLASH)
   if(!_dirty)
     return(true);
   if(_size == 0)
     return(false);
-  bool ok = eepromCommitV20x(_data, _size);
+  bool ok = eepromCommitFlash(_data, _size);
   if(ok)
     _dirty = false;
   return(ok);
