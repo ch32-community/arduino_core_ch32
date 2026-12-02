@@ -62,7 +62,7 @@
 #if defined(EEPROM_IN_CODE_FLASH)
 /*
   CH32V20x/CH32V30x (issue #75): the 128B option byte area only gives 58 usable bytes and needs option byte
-  erase/rewrite of RDPR/USER/WRPR on every commit. Instead, like upstream openwch/arduino_core_ch32,
+  erase/rewrite of RDPR/USER/WRPR on every commit. Instead, like the original WCH core (openwch/arduino_core_ch32),
   the last EEPROM_FLASH_SIZE bytes of code flash (as configured by upload.maximum_size) are used.
   Erase/program uses the 256-byte fast page functions, which are identical in ch32v20x_flash.c and
   ch32v30x_flash.c (except FLASH_Lock_Fast(), see below).

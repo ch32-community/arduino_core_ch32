@@ -111,7 +111,7 @@ class EEPROMClass {
   protected:
 #if defined(EEPROM_IN_CODE_FLASH)
     // CH32V20x/V30x: EEPROM is kept in the last EEPROM_FLASH_SIZE bytes of code flash (see EEPROM.cpp).
-    // Must be a non-zero multiple of the 256-byte fast-erase page. Default matches upstream openwch (1 KB).
+    // Must be a non-zero multiple of the 256-byte fast-erase page. Default matches the original WCH core (1 KB).
     static_assert(EEPROM_FLASH_SIZE > 0 && (EEPROM_FLASH_SIZE % 256) == 0, "EEPROM_FLASH_SIZE must be a multiple of 256");
     static constexpr size_t _capacity = EEPROM_FLASH_SIZE;
 #elif defined(CH32VM00X) ||  defined(CH32X035)
