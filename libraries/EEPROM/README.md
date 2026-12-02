@@ -31,7 +31,7 @@ The library compiles for every series in this core, but writing only works where
 | CH32X035 (X033/X035) | Option bytes | 122 B | Tested on X033 |
 | CH32V20x (V203) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32V30x (V307) | Code flash | 1 KB | Tested on V307 (`eeprom_selftest`): code flash at 96 and 144 MHz, option bytes at 144 MHz, reset and power cycle |
-| CH32V10x (V103) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V10x (V103) | Code flash | 1 KB | Tested on V103 at 72 MHz (`eeprom_selftest`: code flash, option bytes refuse to write, reset) |
 | CH32L10x (L103) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32V4x7 (V407/V467) | Code flash | 1 KB | Not yet tested on hardware |
 
@@ -257,7 +257,7 @@ The method returns a `uint32_t` value, containing the data0 and data1 bytes and 
 ## Features & limitations
 - The first release of this library was made for the CH32V003, offering 26 bytes of emulated EEPROM. It was tested on CH32V003 and CH32X033.
 . The next release offered 122 bytes of emulated EEPROM on CH32X035/X033 and CH32VM00X (V002/V004/V006/V008). It passed tests on V002, V006 and X033.
-- A test on V103 showed issues writing more than the first two bytes of the option bytes, so the option bytes are disabled on CH32V10x, and on CH32L10x, which uses another write method. These chips use code flash instead. CH32V10x, CH32L10x, CH32V20x, CH32V30x and CH32V4x7 have not yet been tested on hardware; see [Supported chips](#supported-chips).
+- A test on V103 showed issues writing more than the first two bytes of the option bytes, so the option bytes are disabled on CH32V10x, and on CH32L10x, which uses another write method. These chips use code flash instead. See [Supported chips](#supported-chips) for which chips have been tested on hardware.
 - Most CH32 EEPROM methods are the same as their equivalent on regular Arduino's. BEWARE: The begin() and end() methods are like their counterparts for ESP8266/ESP32, but are very different from the begin() and end() methods of EEPROM v2.0 by Christopher Andrews, who introduced them to support C++ iterators. This library follows the begin() convention introduced by the Serial and Wire classes, i.e. to initialize the object.
 
 ## Disclaimer
