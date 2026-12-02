@@ -29,13 +29,13 @@ The library compiles for every series in this core, but writing only works where
 | CH32V00x (V003) | Option bytes | 26 B | Tested |
 | CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V002 and V006 |
 | CH32X035 (X033/X035) | Option bytes | 122 B | Tested on X033 |
-| CH32V20x (V203) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V20x (V203) | Code flash | 1 KB | Tested on V203 (`eeprom_selftest`): code flash and option bytes at 120 and 144 MHz, reset |
 | CH32V30x (V307) | Code flash | 1 KB | Tested on V307 (`eeprom_selftest`): code flash at 96 and 144 MHz, option bytes at 144 MHz, reset and power cycle |
 | CH32V10x (V103) | Code flash | 1 KB | Tested on V103 at 72 MHz (`eeprom_selftest`: code flash, option bytes refuse to write, reset) |
 | CH32L10x (L103) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32V4x7 (V407/V467) | Code flash | 1 KB | Not yet tested on hardware |
 
-The option bytes can also be used on CH32V20x/V30x (58 B, tested on CH32V307) and CH32V4x7 (26 B, not yet tested) with `EEPROMStore<EEPROM_OptionBytes>`;
+The option bytes can also be used on CH32V20x/V30x (58 B, tested on CH32V203 and CH32V307) and CH32V4x7 (26 B, not yet tested) with `EEPROMStore<EEPROM_OptionBytes>`;
 see [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored). On these chips each byte is written with its
 inverse, as the WCH SDK does, and every `commit()` erases and rewrites the whole area: about 150 ms on a CH32V307
 (17 ms erase plus 2 ms per byte). An erased option byte reads 0xE339 on the CH32V307 rather than 0xFFFF; the library
@@ -135,7 +135,7 @@ Each object has the same functions as `EEPROM` (`begin()`, `read()`, `write()`, 
 
 | Backend | Chips | Size | Notes |
 |---|---|---|---|
-| `EEPROM_OptionBytes` | all except V10x, L10x | 26 B (V003, V4x7), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. Tested on V307; **not yet tested on V20x/V4x7 hardware.** |
+| `EEPROM_OptionBytes` | all except V10x, L10x | 26 B (V003, V4x7), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. Tested on V203 and V307; **not yet tested on V4x7 hardware.** |
 | `EEPROM_CodeFlash<Size, OffsetFromEnd>` | all except V00x, VM00X, X035 | `Size` bytes (multiple of 256, default 1024) | Stored `OffsetFromEnd` bytes below the end of code flash (default 0). `OffsetFromEnd` must be a multiple of the chip's erase page: 256 B, 1 KB on V10x, 4 KB on V4x7. Only changed erase pages are rewritten. Kept across uploads only if the uploader does not erase the whole chip. |
 
 Things to keep in mind:
