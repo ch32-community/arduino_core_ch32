@@ -128,11 +128,14 @@ static bool eepromCommitFlash(const uint8_t *data, size_t size)
   const uint32_t addr = eepromAddr();
   const uint32_t cfgr0 = RCC->CFGR0;
   const bool halve = SystemCoreClock > 120000000UL;
-  uint32_t mstatus = 0;
+  uint32_t gintenr = 0;
 
   if (halve) {
     eepromWaitUartsIdle();
-    __asm__ volatile ("csrr %0, mstatus" : "=r"(mstatus));   // remember caller's MIE state
+    // Remember the caller's interrupt state. Sketches run in user mode, where mstatus cannot be
+    // read (it traps); CSR 0x800 (gintenr) is QingKe's user-mode view of its MIE/MPIE bits,
+    // the same register __enable_irq()/__disable_irq() write.
+    __asm__ volatile ("csrr %0, 0x800" : "=r"(gintenr));
     noInterrupts();
     RCC->CFGR0 = (cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
   }
@@ -148,7 +151,7 @@ static bool eepromCommitFlash(const uint8_t *data, size_t size)
   FLASH_Lock();
   if (halve) {
     RCC->CFGR0 = cfgr0;
-    if (mstatus & 0x8)    // MIE
+    if (gintenr & 0x8)    // MIE
       interrupts();
   }
   return memcmp(data, (const void *)addr, size) == 0;
