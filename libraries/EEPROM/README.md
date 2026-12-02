@@ -30,7 +30,7 @@ The library compiles for every series in this core, but writing only works where
 | CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V002 and V006 |
 | CH32X035 (X033/X035) | Option bytes | 122 B | Tested on X033 |
 | CH32V20x (V203) | Code flash | 1 KB | Not yet tested on hardware |
-| CH32V30x (V307) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V30x (V307) | Code flash | 1 KB | Tested on V307 at 144 MHz (`eeprom_selftest`: code flash, reset and power cycle) |
 | CH32V10x (V103) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32L10x (L103) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32V4x7 (V407/V467) | Code flash | 1 KB | Not yet tested on hardware |
