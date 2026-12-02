@@ -35,9 +35,11 @@ The library compiles for every series in this core, but writing only works where
 | CH32L10x (L103) | Code flash | 1 KB | Not yet tested on hardware |
 | CH32V4x7 (V407/V467) | Code flash | 1 KB | Not yet tested on hardware |
 
-The option bytes can also be used on CH32V20x/V30x (58 B) and CH32V4x7 (26 B) with `EEPROMStore<EEPROM_OptionBytes>`,
-not yet tested on hardware; see [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored). On the CH32V4x7 each
-byte is written with its inverse, as the WCH SDK for this chip does. The option bytes are **disabled** on CH32V10x (the chip
+The option bytes can also be used on CH32V20x/V30x (58 B) and CH32V4x7 (26 B) with `EEPROMStore<EEPROM_OptionBytes>`;
+see [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored). On these chips each byte is written with its
+inverse, as the WCH SDK does, and every `commit()` erases and rewrites the whole area: about 150 ms on a CH32V307
+(17 ms erase plus 2 ms per byte). An erased option byte reads 0xE339 on the CH32V307 rather than 0xFFFF; the library
+reports it as 0xFF. The option bytes are **disabled** on CH32V10x (the chip
 needs a different, undocumented write sequence) and CH32L10x (it only programs option bytes in fast page mode).
 
 Where the option bytes are disabled, `begin()` of an `EEPROMStore<EEPROM_OptionBytes>` leaves `length()` at 0, `read()` returns 0 and `commit()` returns `false`.
@@ -101,8 +103,11 @@ This is the same approach as upstream openwch/arduino_core_ch32.
  - The whole buffer is held in RAM (statically, no heap), so the global `EEPROM` object uses 1 KB of SRAM when the sketch uses it.
  - `commit()` only erases and rewrites the erase pages whose data changed, and verifies the result. It returns `false` on failure.
  - If the sketch is so large that it reaches into the erase page(s) of the EEPROM, `begin()` leaves `length()` at 0 and `commit()` returns `false`.
- - On CH32V20x/V30x running above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires.
-   Interrupts are disabled during the write (a few milliseconds), so `millis()` may fall slightly behind.
+ - Writing flash takes time: on a CH32V307 each changed 256-byte page takes about 18 ms, so a full 1 KB `commit()` takes about 75 ms.
+   Only pages that changed are written.
+ - On CH32V20x/V30x running above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires,
+   and interrupts are disabled for one page at a time (about 18 ms). `millis()` and `micros()` fall behind by the time spent
+   writing, and serial data received during that time is lost.
  - On the CH32V4x7 boards the sketch starts at 0x8000, above the bootloader; the EEPROM is at the end of the flash after it.
    (Upstream ignores this offset and puts it 32 KB lower, so data is not shared with an upstream build on these boards.)
  - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.

@@ -63,7 +63,9 @@
 /*
   CH32V20x/V30x flash writes
   - Above 120 MHz HCLK must be halved while the flash is erased or programmed (shared V2x/V3x RM, flash chapter).
-    Interrupts are disabled for that time; millis()/micros() run at half rate for those few milliseconds.
+    Interrupts are disabled for one flash operation at a time (EEPROM_FLASH_OP): on a V307 a 256-byte
+    code flash page takes ~18 ms, an option byte erase ~17 ms and an option byte half-word ~2 ms.
+    millis()/micros() miss the ticks of those operations, so they fall behind by the total write time.
     Any byte still in a UART shift register is sent first, as halving HCLK also halves the baudrate.
   - FLASH_Lock_Fast() sets LOCK on V20x but only FLOCK on V30x, so both are set when done.
 */
@@ -155,15 +157,36 @@ uint32_t EEPROM_ReadOptionBytes(void)
    return uRes;
 }
 
+// Value of an option byte data half-word. Normally the low byte (the high byte holds the inverse).
+// On CH32V20x/V30x/V4x7 an erased half-word reads 0xE339, not 0xFFFF (seen on CH32V307; the SDK's
+// FLASH_EraseOptionBytes() writes 0x00FF to make a byte read 0xFF after erasing). A written byte
+// always has its inverse in the high byte, so 0xE339 only means "erased": report it as 0xFF.
+static inline uint8_t obByte(uint16_t hw)
+{
+#if defined(EEPROM_OB_EXPLICIT_INVERSE)
+  if (hw == 0xE339)
+    return 0xFF;
+#endif
+  return (uint8_t)hw;
+}
+
+// Runs one flash operation; on CH32V20x/V30x above 120 MHz with HCLK halved and interrupts off
+// for just that operation (erase ~17 ms, option byte half-word ~2 ms, 256-byte page ~18 ms on a V307)
+#if defined(CH32V20x) || defined(CH32V30x)
+#define EEPROM_FLASH_OP(...) do { FlashWriteClock clock_; __VA_ARGS__; } while (0)
+#else
+#define EEPROM_FLASH_OP(...) do { __VA_ARGS__; } while (0)
+#endif
+
 void EEPROM_OptionBytes::load(uint8_t *data)
 {
   // Copy data from the option byte words
-  // Using a simple (uint8_t) cast will ignore the inversed value in the second half-word
+  // Using the low byte ignores the inversed value in the second half-word
   const volatile uint16_t *ob16p=(const volatile uint16_t *)OB_BASE;
-  data[0]=(uint8_t)ob16p[2];
-  data[1]=(uint8_t)ob16p[3];
+  data[0]=obByte(ob16p[2]);
+  data[1]=obByte(ob16p[3]);
   for(size_t i=2; i<capacity; i++)
-    data[i]=(uint8_t)ob16p[(OB_AVAIL_DATA_START-2)+i];
+    data[i]=obByte(ob16p[(OB_AVAIL_DATA_START-2)+i]);
 }
 
 bool EEPROM_OptionBytes::store(const uint8_t *data)
@@ -200,10 +223,6 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   hold32p[2]=ob32p[2];    // Copy WRPR0 and WEPR1
   hold32p[3]=ob32p[3];    // Copy reserved WRPR2 and WEPR3
 
-#if defined(CH32V20x) || defined(CH32V30x)
-  FlashWriteClock clock;              // HCLK/2 above 120 MHz until the end of this function
-#endif
-
   // Unlock both the general Flash and the User-selected words
   FLASH->KEYR = FLASH_KEY1;
   FLASH->KEYR = FLASH_KEY2;
@@ -211,16 +230,20 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   FLASH->OBKEYR = FLASH_KEY2;
 
   FLASH->CTLR |= CR_OPTER_Set;        // OBER RW Perform user-selected word erasure
-  FLASH->CTLR |= CR_STRT_Set;         // STRT RW1 Start. Set 1 to start an erase action,hw automatically clears to 0
-  while (FLASH->STATR & FLASH_BUSY);  // Wait for flash operation to be done
+  EEPROM_FLASH_OP(
+    FLASH->CTLR |= CR_STRT_Set;       // STRT RW1 Start. Set 1 to start an erase action,hw automatically clears to 0
+    while (FLASH->STATR & FLASH_BUSY) // Wait for flash operation to be done
+  );
   FLASH->CTLR &= CR_OPTER_Reset;      // Disable erasure mode
 
   // Write the held values back one-by-one
   FLASH->CTLR |= CR_OPTPG_Set;   			// OBG  RW Perform user-selected word programming
   volatile uint16_t *ob16p=(volatile uint16_t *)OB_BASE;
   for (size_t i=0;i<sizeof(hold)/sizeof(hold[0]); i++) {
-    ob16p[i]=hold[i];
-    while (FLASH->STATR & FLASH_BUSY);	// Wait for flash operation to be done
+    EEPROM_FLASH_OP(
+      ob16p[i]=hold[i];
+      while (FLASH->STATR & FLASH_BUSY)	// Wait for flash operation to be done
+    );
   }
 
   // Then write the remainder of the data block
@@ -237,12 +260,13 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   FLASH_ProgramPage_Fast(OB_BASE);
   FLASH_Lock_Fast();
 #elif defined(EEPROM_OB_EXPLICIT_INVERSE)
-  // Standard half-word option byte programming, value plus explicit inverse (fast mode is not supported here)
+  // Standard half-word option byte programming, value plus explicit inverse (fast mode is not supported here).
+  // Every byte is written, 0xFF included: an erased half-word reads 0xE339, not 0xFFFF (see obByte()).
   for (size_t i=2;i<capacity; i++) {
-    if(data[i]!=0xFF) {
+    EEPROM_FLASH_OP(
       ob16p[(OB_AVAIL_DATA_START-2)+i]=obWord(data[i]);
-      while (FLASH->STATR & FLASH_BUSY);
-    }
+      while (FLASH->STATR & FLASH_BUSY)
+    );
   }
 #else
   // Note that when a byte is written as a word, it automatically gets its inverse value as second byte
@@ -257,11 +281,11 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   FLASH->CTLR &= CR_OPTPG_Reset;			// Disable programming mode
   FLASH->CTLR|=CR_LOCK_Set;				// Lock flash memories again
 
-  // Verify: the low byte of every half-word must hold the value
-  if((uint8_t)ob16p[2]!=data[0] || (uint8_t)ob16p[3]!=data[1])
+  // Verify: every half-word must hold the value
+  if(obByte(ob16p[2])!=data[0] || obByte(ob16p[3])!=data[1])
     return(false);
   for (size_t i=2;i<capacity; i++)
-    if((uint8_t)ob16p[(OB_AVAIL_DATA_START-2)+i]!=data[i])
+    if(obByte(ob16p[(OB_AVAIL_DATA_START-2)+i])!=data[i])
       return(false);
   return(true);
 #endif
@@ -324,34 +348,24 @@ void codeFlashLoad(uint32_t fromEnd, uint8_t *data, size_t size)
   memcpy(data, (const void *)areaAddr(fromEnd), size);
 }
 
-#if !defined(CH32V20x) && !defined(CH32V30x) && !defined(CH32L10x)
-static bool isErased(uint32_t addr, size_t size)
-{
-  for (size_t i = 0; i < size; i++)
-    if (((const volatile uint8_t *)addr)[i] != 0xFF)
-      return false;
-  return true;
-}
-#endif
-
 bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size)
 {
   const uint32_t addr = areaAddr(fromEnd);
   bool ok = true;
 
 #if defined(CH32V20x) || defined(CH32V30x)
-  {
-    FlashWriteClock clock;  // HCLK/2 above 120 MHz while writing
-    FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
-    for (uint32_t p = 0; p < size; p += EEPROM_FLASH_ERASE_PAGE) {
-      if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_ERASE_PAGE) == 0)
-        continue;     // page unchanged, save an erase cycle
+  FLASH_Unlock_Fast();      // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
+  for (uint32_t p = 0; p < size; p += EEPROM_FLASH_ERASE_PAGE) {
+    if (memcmp(data + p, (const void *)(addr + p), EEPROM_FLASH_ERASE_PAGE) == 0)
+      continue;       // page unchanged, save an erase cycle
+    // HCLK/2 above 120 MHz with interrupts off for one page at a time (~18 ms on a V307), not the whole commit
+    EEPROM_FLASH_OP(
       FLASH_ErasePage_Fast(addr + p);
-      FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p));
-    }
-    FLASH_Lock_Fast();      // V20x: sets LOCK, V30x: only FLOCK
-    FLASH_Lock();
+      FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p))
+    );
   }
+  FLASH_Lock_Fast();        // V20x: sets LOCK, V30x: only FLOCK
+  FLASH_Lock();
 
 #elif defined(CH32L10x)
   FLASH_Unlock_Fast();
@@ -384,13 +398,14 @@ bool codeFlashStore(uint32_t fromEnd, const uint8_t *data, size_t size)
       continue;       // this page's part of the area is unchanged
     FLASH_ErasePage(page);
     // The SDK's erase timeout is a loop count, which may run out before the erase has finished:
-    // wait for the erase itself and check the result instead of the returned status
+    // wait for the erase itself instead of trusting the returned status
     while (FLASH->STATR & FLASH_FLAG_BSY);
-    ok = isErased(from, to - from);
+    // Program every half-word, 0xFFFF included: erased flash does not read 0xFFFF on every
+    // CH32 (the V307's option bytes read 0xE339), so "already erased" cannot be assumed.
+    // The read-back check at the end decides whether the commit succeeded.
     for (uint32_t a = from; ok && a < to; a += 2) {
       uint16_t hw = src[a - from] | (src[a - from + 1] << 8);
-      if (hw != 0xFFFF)
-        ok = FLASH_ProgramHalfWord(a, hw) == FLASH_COMPLETE;
+      ok = FLASH_ProgramHalfWord(a, hw) == FLASH_COMPLETE;
     }
   }
   FLASH_Lock();

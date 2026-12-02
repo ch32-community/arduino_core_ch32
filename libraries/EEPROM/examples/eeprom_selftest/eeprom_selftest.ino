@@ -167,7 +167,12 @@ void testStore(Store &s, const char *name, size_t expectedLength)
   Serial.println(" <-");
   Serial.print("  commit() took ");
   Serial.print(dt);
-  Serial.println(" us");
+  Serial.print(" us");
+#if defined(CH32V20x) || defined(CH32V30x)
+  if (SystemCoreClock > 120000000UL)
+    Serial.print(" (too low: micros() misses ticks while interrupts are off above 120 MHz)");
+#endif
+  Serial.println();
   check(ok, "commit() of a full pattern returns true");
   reload(s);
   check(matchesPattern(s, 0, n, seed), "full pattern read back from flash");
