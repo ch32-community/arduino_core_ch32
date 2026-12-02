@@ -101,7 +101,10 @@ class FlashWriteClock {
     FlashWriteClock() : _cfgr0(RCC->CFGR0), _halve(SystemCoreClock > 120000000UL) {
       if (_halve) {
         waitUartsIdle();
-        __asm__ volatile ("csrr %0, mstatus" : "=r"(_mstatus));   // remember caller's MIE state
+        // Remember the caller's interrupt state. Sketches run in user mode, where mstatus cannot be
+        // read (it traps); CSR 0x800 (gintenr) is QingKe's user-mode view of its MIE/MPIE bits,
+        // the same register __enable_irq()/__disable_irq() write.
+        __asm__ volatile ("csrr %0, 0x800" : "=r"(_gintenr));
         noInterrupts();
         RCC->CFGR0 = (_cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
       }
@@ -109,7 +112,7 @@ class FlashWriteClock {
     ~FlashWriteClock() {
       if (_halve) {
         RCC->CFGR0 = _cfgr0;
-        if (_mstatus & 0x8)    // MIE
+        if (_gintenr & 0x8)    // MIE
           interrupts();
       }
     }
@@ -117,7 +120,7 @@ class FlashWriteClock {
     FlashWriteClock &operator=(const FlashWriteClock &) = delete;
   private:
     uint32_t _cfgr0;
-    uint32_t _mstatus = 0;
+    uint32_t _gintenr = 0;
     bool _halve;
 };
 
