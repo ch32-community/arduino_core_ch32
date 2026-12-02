@@ -90,7 +90,7 @@ Future releases of this library may support other CH32 processors and allow for 
 ### Emulated EEPROM in code flash
 On all series except CH32V00x, CH32VM00X and CH32X035, the global `EEPROM` object does not use the option bytes. Instead
 it keeps 1024 bytes of EEPROM in the last 1 KB of code flash, as set by the board's flash size (`upload.maximum_size`).
-This is the same approach as upstream openwch/arduino_core_ch32.
+This is the same approach as the original WCH core (openwch/arduino_core_ch32).
 
 | Series | Erase page | Write method |
 |---|---|---|
@@ -109,7 +109,6 @@ This is the same approach as upstream openwch/arduino_core_ch32.
    and interrupts are disabled for one page at a time (about 18 ms). `millis()` and `micros()` fall behind by the time spent
    writing, and serial data received during that time is lost.
  - On the CH32V4x7 boards the sketch starts at 0x8000, above the bootloader; the EEPROM is at the end of the flash after it.
-   (Upstream ignores this offset and puts it 32 KB lower, so data is not shared with an upstream build on these boards.)
  - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.
 
 ### Choosing where EEPROM is stored

@@ -323,9 +323,9 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
 #if defined(EEPROM_HAS_CODE_FLASH)
 /*
   Code flash backend (all series except CH32V00x/VM00X/X035, issue #75)
-  Like upstream openwch/arduino_core_ch32, the default EEPROM is kept in the last 1 KB of code flash
+  Like the original WCH core (openwch/arduino_core_ch32), the default EEPROM is kept in the last 1 KB of code flash
   instead of the option bytes, whose write method is chip specific and also rewrites RDPR/USER/WRPR.
-  Write method per series, as in upstream and the WCH SDK:
+  Write method per series, as in the original WCH core and the WCH SDK:
    - CH32V20x/V30x: 256-byte fast page erase/program (identical in ch32v20x_flash.c and ch32v30x_flash.c)
    - CH32L10x:      256-byte fast page erase, page buffer loaded a word at a time
    - CH32V10x:      1 KB standard page erase, half-word programming
