@@ -3,7 +3,7 @@
 ### **What is the EEPROM library**
 
 The EEPROM library provides an easy to use interface to interact with the internal non-volatile storage found in Arduino boards. 
-This CH32 version of the library provides a familiar API to emulated EEPROM using the Option bytes area in flash memory.
+This CH32 version of the library provides a familiar API to emulated EEPROM, using the option bytes area in flash memory or the end of code flash, depending on the chip. See [Supported chips](#supported-chips) for what works where.
 
 Ported to CH32 by Maxint R&D, based on multiple sources:
 - Code from the Option Data example of CH32V003fun by @CNLOHR and various WCH EVT Flash examples.
@@ -11,12 +11,44 @@ Ported to CH32 by Maxint R&D, based on multiple sources:
 - ESP8266 version copyright (c) 2014 Ivan Grokhotkov. All rights reserved.
 
 ## Table of contents
+- [Supported chips](#supported-chips)
 - [CH32V003 emulated EEPROM](#ch32v003-emulated-eeprom)
 - [CH32 boards with larger emulated EEPROM](#ch32-boards-with-larger-emulated-eeprom)
+- [Emulated EEPROM in code flash](#emulated-eeprom-in-code-flash)
+- [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored)
 - [How to use this library](#how-to-use-this-library)
 - [Library functions](#library-functions)
 - [Features & limitations](#features--limitations)
 - [Disclaimer](#disclaimer)
+
+### Supported chips
+The library compiles for every series in this core, but writing only works where the write method matches the chip.
+
+| Series | Global `EEPROM` uses | Size | Status |
+|---|---|---|---|
+| CH32V00x (V003) | Option bytes | 26 B | Tested with earlier versions of the library; not yet run with `eeprom_selftest` |
+| CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V006 (`eeprom_selftest`: option bytes, reset). Earlier library versions were also tried on V002, but their write method failed intermittently |
+| CH32X035 (X033/X035) | Option bytes | 122 B | Earlier write method tested on X033; the current method (same as VM00X) not yet tested |
+| CH32V20x (V203) | Code flash | 1 KB | Tested on V203 (`eeprom_selftest`): code flash and option bytes at 120 and 144 MHz, reset |
+| CH32V30x (V307) | Code flash | 1 KB | Tested on V307 (`eeprom_selftest`): code flash at 96 and 144 MHz, option bytes at 144 MHz, reset and power cycle |
+| CH32V10x (V103) | Code flash | 1 KB | Tested on V103 at 72 MHz (`eeprom_selftest`: code flash, option bytes refuse to write, reset) |
+| CH32L10x (L103) | Code flash | 1 KB | Not yet tested on hardware |
+| CH32V4x7 (V407/V467) | Code flash | 1 KB | Not yet tested on hardware |
+
+The option bytes can also be used on CH32V20x/V30x (58 B, tested on CH32V203 and CH32V307) and CH32V4x7 (26 B, not yet tested) with `EEPROMStore<EEPROM_OptionBytes>`;
+see [Choosing where EEPROM is stored](#choosing-where-eeprom-is-stored). On these chips each byte is written with its
+inverse, as the WCH SDK does, and every `commit()` erases and rewrites the whole area: about 150 ms on a CH32V307
+(17 ms erase plus 2 ms per byte). An erased option byte reads 0xE339 on the CH32V307 rather than 0xFFFF; the library
+reports it as 0xFF. The option bytes are **disabled** on CH32V10x (the chip
+needs a different, undocumented write sequence) and CH32L10x (it only programs option bytes in fast page mode).
+
+Where the option bytes are disabled, `begin()` of an `EEPROMStore<EEPROM_OptionBytes>` leaves `length()` at 0, `read()` returns 0 and `commit()` returns `false`.
+The flash is never written, so the chip's read protection and configuration bytes cannot be damaged. Sketches can check
+`#if defined(EEPROM_HAS_OPTION_BYTES)` and `#if defined(EEPROM_HAS_CODE_FLASH)` to see what the chip supports.
+
+Writing the option bytes also rewrites the chip's read protection, write protection and user configuration bytes. On a chip
+marked *not yet tested*, keep a WCH-Link at hand: if those bytes are corrupted, the chip may need to be unprotected
+with the WCH-Link, which erases its flash.
 
 ### CH32V003 emulated EEPROM 
 On the CH32V003 there are 2+24 bytes available. The first two bytes are Option bytes data0 and data1.
@@ -54,6 +86,65 @@ The remainder can be used for EEPROM values and their inverse. The method to wri
 Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033.
 (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 Future releases of this library may support other CH32 processors and allow for larger memory sizes.
+
+### Emulated EEPROM in code flash
+On all series except CH32V00x, CH32VM00X and CH32X035, the global `EEPROM` object does not use the option bytes. Instead
+it keeps 1024 bytes of EEPROM in the last 1 KB of code flash, as set by the board's flash size (`upload.maximum_size`).
+This is the same approach as the original WCH core (openwch/arduino_core_ch32).
+
+| Series | Erase page | Write method |
+|---|---|---|
+| CH32V20x, CH32V30x | 256 B | Fast page erase and program |
+| CH32L10x | 256 B | Fast page erase, page buffer loaded a word at a time |
+| CH32V10x | 1 KB | Standard page erase, half-word programming |
+| CH32V4x7 | 4 KB | Standard page erase, half-word programming. The 1 KB EEPROM is the top of the last 4 KB page, and `commit()` erases that whole page |
+
+ - `EEPROM.length()` returns 1024.
+ - The whole buffer is held in RAM (statically, no heap), so the global `EEPROM` object uses 1 KB of SRAM when the sketch uses it.
+ - `commit()` only erases and rewrites the erase pages whose data changed, and verifies the result. It returns `false` on failure.
+ - If the sketch is so large that it reaches into the erase page(s) of the EEPROM, `begin()` leaves `length()` at 0 and `commit()` returns `false`.
+ - Writing flash takes time: on a CH32V307 each changed 256-byte page takes about 18 ms, so a full 1 KB `commit()` takes about 75 ms.
+   Only pages that changed are written.
+ - On CH32V20x/V30x running above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires,
+   and interrupts are disabled for one page at a time (about 18 ms). `millis()` and `micros()` fall behind by the time spent
+   writing, and serial data received during that time is lost.
+ - On the CH32V4x7 boards the sketch starts at 0x8000, above the bootloader; the EEPROM is at the end of the flash after it.
+ - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.
+
+### Choosing where EEPROM is stored
+The global `EEPROM` object uses the default storage of the chip. A sketch can also declare its own EEPROM objects
+with a storage *backend* of its choice. The backend is a template parameter, so the choice is made when the sketch
+is compiled and only the code of the backends that are used ends up in flash.
+
+```cpp
+#include <EEPROM.h>
+
+EEPROMStore<EEPROM_OptionBytes> settings;              // option bytes, not on CH32V10x/L10x
+EEPROMStore<EEPROM_CodeFlash<2048, 4096>> logbook;     // 2 KB, 4 KB below the end of code flash
+
+void setup() {
+  settings.begin();
+  logbook.begin();
+  settings.write(2, 42);
+  settings.commit();
+}
+```
+
+Each object has the same functions as `EEPROM` (`begin()`, `read()`, `write()`, `get()`, `put()`, `commit()`, ...).
+
+| Backend | Chips | Size | Notes |
+|---|---|---|---|
+| `EEPROM_OptionBytes` | all except V10x, L10x | 26 B (V003, V4x7), 58 B (V20x/V30x), 122 B (VM00X, X035) | Survives uploading a new sketch. Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes; losing power during a commit could leave the chip read-protected or misconfigured. Tested on V203 and V307; **not yet tested on V4x7 hardware.** |
+| `EEPROM_CodeFlash<Size, OffsetFromEnd>` | all except V00x, VM00X, X035 | `Size` bytes (multiple of 256, default 1024) | Stored `OffsetFromEnd` bytes below the end of code flash (default 0). `OffsetFromEnd` must be a multiple of the chip's erase page: 256 B, 1 KB on V10x, 4 KB on V4x7. Only changed erase pages are rewritten. Kept across uploads only if the uploader does not erase the whole chip. |
+
+Things to keep in mind:
+ - Each object holds a RAM copy of its storage. An object that the sketch never uses, including the global `EEPROM`, takes no RAM.
+ - Two objects with the same backend share the same storage and overwrite each other's data. Give code flash areas different `OffsetFromEnd` values so they do not overlap. An area takes up whole erase pages, so areas must not share one: the global `EEPROM` (`EEPROM_CodeFlash<1024, 0>`) takes the last 1 KB, or the last 4 KB page on the V4x7. An offset of 4096 is clear of it on every chip.
+ - Set the size and location with the template, not with a `#define` in the sketch: the library's `.cpp` file is compiled separately and would not see it.
+ - `EEPROM_HAS_CODE_FLASH` is defined on chips that support `EEPROM_CodeFlash`, so a sketch can use `#if defined(EEPROM_HAS_CODE_FLASH)`.
+ - `EEPROMClass` is the type of the global `EEPROM` object, so existing sketches that use it keep working.
+
+See the [eeprom_backends example](examples/eeprom_backends/eeprom_backends.ino), which also serves as a hardware test.
 
 ### **How to use this library**
 To use the library in your sketch you'll need to reference the library header file. You do this by adding an include directive to the top of your sketch. The library provides a global object variable named `EEPROM`. You use this object to access the library functions that are listed below.
@@ -94,7 +185,7 @@ This method does not return any value.
 
 The EEPROM object uses a RAM memory buffer to allow speedy access to its data. After writing data to memory, EEPROM.commit() needs to be called to save the data into permanent storage. 
 
-This method returns the `bool` true value to indicate success. The current implementations uses loops to wait for success.
+This method returns `true` when the data was written and read back correctly, or when there was nothing to write. It returns `false` if writing failed or `begin()` could not open the storage.
 
 #### **`EEPROM.length()`** [[_example_]](examples/eeprom_counter/eeprom_counter.ino)
 
@@ -165,7 +256,7 @@ The method returns a `uint32_t` value, containing the data0 and data1 bytes and 
 ## Features & limitations
 - The first release of this library was made for the CH32V003, offering 26 bytes of emulated EEPROM. It was tested on CH32V003 and CH32X033.
 . The next release offered 122 bytes of emulated EEPROM on CH32X035/X033 and CH32VM00X (V002/V004/V006/V008). It passed tests on V002, V006 and X033.
-- Other members of the CH32 may behave incorrectly or not work at all. A test on V103 showed issues writing more than the first two bytes.
+- A test on V103 showed issues writing more than the first two bytes of the option bytes, so the option bytes are disabled on CH32V10x, and on CH32L10x, which uses another write method. These chips use code flash instead. See [Supported chips](#supported-chips) for which chips have been tested on hardware.
 - Most CH32 EEPROM methods are the same as their equivalent on regular Arduino's. BEWARE: The begin() and end() methods are like their counterparts for ESP8266/ESP32, but are very different from the begin() and end() methods of EEPROM v2.0 by Christopher Andrews, who introduced them to support C++ iterators. This library follows the begin() convention introduced by the Serial and Wire classes, i.e. to initialize the object.
 
 ## Disclaimer
