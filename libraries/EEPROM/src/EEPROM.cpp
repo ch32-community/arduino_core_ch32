@@ -133,6 +133,8 @@ class FlashWriteClock {
 // The SDK of these chips writes option byte data with an explicit inverse (FLASH_ProgramOptionByteData()),
 // instead of relying on the hardware to add it as on the CH32V003
 #define EEPROM_OB_EXPLICIT_INVERSE
+#endif
+
 namespace {
 // Option byte data half-word: value in the low byte, its inverse in the high byte
 inline uint16_t obWord(uint8_t v)
@@ -140,7 +142,6 @@ inline uint16_t obWord(uint8_t v)
   return (uint16_t)(((uint16_t)(uint8_t)~v << 8) | v);
 }
 } // namespace
-#endif
 
 
 /*
@@ -198,6 +199,45 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   // Rather than risk the read protection and configuration bytes with an untested method, never write.
   (void)data;
   return(false);
+#elif defined(CH32VM00X) || defined(CH32X035)
+  // As FLASH_OptionBytePR() in the SDK (ch32v00X_flash.c, ch32x035_flash.c): erase the option bytes, then
+  // program the whole 256-byte page once in fast page mode, the configuration words included and every
+  // byte with its inverse. (Writing the configuration half-words in standard mode first and then fast
+  // programming the same page again made commits fail intermittently on a CH32VM00X.)
+  const volatile uint32_t *ob32p = (const volatile uint32_t *)OB_BASE;
+  const uint32_t cfg0 = ob32p[0];   // RDPR and USER, with their inverses
+  const uint32_t cfg2 = ob32p[2];   // WRPR0 and WRPR1
+  const uint32_t cfg3 = ob32p[3];   // WRPR2 and WRPR3
+
+  FLASH->KEYR = FLASH_KEY1;
+  FLASH->KEYR = FLASH_KEY2;
+  FLASH->OBKEYR = FLASH_KEY1;
+  FLASH->OBKEYR = FLASH_KEY2;
+  FLASH->CTLR |= CR_OPTER_Set;        // erase the option bytes; wait for BSY itself rather than an SDK timeout
+  FLASH->CTLR |= CR_STRT_Set;
+  while (FLASH->STATR & FLASH_BUSY);
+  FLASH->CTLR &= CR_OPTER_Reset;
+
+  FLASH_Unlock_Fast();
+  FLASH_BufReset();
+  FLASH_BufLoad(OB_BASE + 0, cfg0);
+  FLASH_BufLoad(OB_BASE + 4, obWord(data[0]) | ((uint32_t)obWord(data[1]) << 16));   // Data0, Data1
+  FLASH_BufLoad(OB_BASE + 8, cfg2);
+  FLASH_BufLoad(OB_BASE + 12, cfg3);
+  for (size_t i = 2; i < capacity; i += 2)
+    FLASH_BufLoad(OB_BASE + (OB_AVAIL_DATA_START + (i - 2)) * 2,
+                  obWord(data[i]) | ((uint32_t)obWord(data[i + 1]) << 16));
+  FLASH_ProgramPage_Fast(OB_BASE);
+  FLASH_Lock_Fast();
+  FLASH->CTLR |= CR_LOCK_Set;
+
+  const volatile uint16_t *ob16p = (const volatile uint16_t *)OB_BASE;
+  if (obByte(ob16p[2]) != data[0] || obByte(ob16p[3]) != data[1])
+    return(false);
+  for (size_t i = 2; i < capacity; i++)
+    if (obByte(ob16p[(OB_AVAIL_DATA_START - 2) + i]) != data[i])
+      return(false);
+  return(true);
 #else
   volatile uint16_t hold[8];		// array to hold reserved values while erasing
   // The entire data block of the "User-selected words" will be erased
@@ -247,19 +287,7 @@ bool EEPROM_OptionBytes::store(const uint8_t *data)
   }
 
   // Then write the remainder of the data block
-#if defined(CH32VM00X) || defined(CH32X035)
-  // To write to the larger 256B option byte area of V00X, we use fast page programming as shown by EVT EXAM code
-  // (see FLASH_OptionBytePR() in /EVT/EXAM/SRC/Peripheral/src/ch32v00X_flash.c)
-  // Tested OK for V002/V006. X035 seems similar, but first needs testing
-  FLASH_Unlock_Fast();
-  FLASH_BufReset();
-  for (size_t i=2;i<capacity; i+=2) {
-    uint32_t val=data[i+1]<<16 | data[i];
-    FLASH_BufLoad((OB_BASE + (OB_AVAIL_DATA_START + (i-2))*2), val);
-  }
-  FLASH_ProgramPage_Fast(OB_BASE);
-  FLASH_Lock_Fast();
-#elif defined(EEPROM_OB_EXPLICIT_INVERSE)
+#if defined(EEPROM_OB_EXPLICIT_INVERSE)
   // Standard half-word option byte programming, value plus explicit inverse (fast mode is not supported here).
   // Every byte is written, 0xFF included: an erased half-word reads 0xE339, not 0xFFFF (see obByte()).
   for (size_t i=2;i<capacity; i++) {
