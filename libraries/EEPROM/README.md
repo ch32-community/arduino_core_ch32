@@ -26,9 +26,9 @@ The library compiles for every series in this core, but writing only works where
 
 | Series | Global `EEPROM` uses | Size | Status |
 |---|---|---|---|
-| CH32V00x (V003) | Option bytes | 26 B | Tested |
-| CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V002 and V006 |
-| CH32X035 (X033/X035) | Option bytes | 122 B | Tested on X033 |
+| CH32V00x (V003) | Option bytes | 26 B | Tested with earlier versions of the library; not yet run with `eeprom_selftest` |
+| CH32VM00X (V002/V004/V006/V007) | Option bytes | 122 B | Tested on V006 (`eeprom_selftest`: option bytes, reset). Earlier library versions were also tried on V002, but their write method failed intermittently |
+| CH32X035 (X033/X035) | Option bytes | 122 B | Earlier write method tested on X033; the current method (same as VM00X) not yet tested |
 | CH32V20x (V203) | Code flash | 1 KB | Tested on V203 (`eeprom_selftest`): code flash and option bytes at 120 and 144 MHz, reset |
 | CH32V30x (V307) | Code flash | 1 KB | Tested on V307 (`eeprom_selftest`): code flash at 96 and 144 MHz, option bytes at 144 MHz, reset and power cycle |
 | CH32V10x (V103) | Code flash | 1 KB | Tested on V103 at 72 MHz (`eeprom_selftest`: code flash, option bytes refuse to write, reset) |
