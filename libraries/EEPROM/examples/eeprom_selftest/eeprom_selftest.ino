@@ -129,11 +129,60 @@ bool matchesPattern(Store &s, size_t from, size_t to, uint8_t seed)
   return true;
 }
 
-template<class Store>
-void reload(Store &s)
+void printHex(uint32_t v, uint8_t digits)
 {
-  s.end();      // forget the RAM copy...
-  s.begin();    // ...and read it back from flash
+  for (int8_t sh = (digits - 1) * 4; sh >= 0; sh -= 4)
+    Serial.print("0123456789ABCDEF"[(v >> sh) & 0xF]);
+}
+
+// A second object of the same type, freshly loaded from flash. Checking it shows what really is in
+// flash; end()/begin() on the tested object itself would first commit its unsaved changes again.
+template<class Store>
+Store &inFlash(Store &)
+{
+  static Store fresh;
+  fresh.end();      // never has unsaved changes, so this does not write
+  fresh.begin();
+  return fresh;
+}
+
+// Raw option byte half-word of byte i, to see what the hardware stored
+template<class Store>
+void printRaw(Store &, size_t) {}
+
+void printRaw(EEPROMStore<EEPROM_OptionBytes> &, size_t i)
+{
+  const size_t hw = i < 2 ? 2 + i : 6 + i;   // Data0/Data1, then the data area from half-word 8
+  Serial.print(", raw half-word ");
+  printHex(((const volatile uint16_t *)OB_BASE)[hw], 4);
+}
+
+// True if flash holds what the object holds in RAM; prints the first differences
+template<class Store>
+bool flashMatches(Store &s)
+{
+  Store &f = inFlash(s);
+  size_t differ = 0;
+  for (size_t i = 0; i < s.length(); i++) {
+    if (f.read(i) == s.read(i))
+      continue;
+    if (differ++ < 6) {
+      Serial.print("    byte ");
+      Serial.print(i);
+      Serial.print(": expected ");
+      printHex(s.read(i), 2);
+      Serial.print(", flash ");
+      printHex(f.read(i), 2);
+      printRaw(f, i);
+      Serial.println();
+    }
+  }
+  if (differ > 6) {
+    Serial.print("    ... ");
+    Serial.print(differ);
+    Serial.println(" bytes differ in total");
+  }
+  return differ == 0 && f.length() == s.length();
 }
 
 template<class Store>
@@ -174,25 +223,21 @@ void testStore(Store &s, const char *name, size_t expectedLength)
 #endif
   Serial.println();
   check(ok, "commit() of a full pattern returns true");
-  reload(s);
-  check(matchesPattern(s, 0, n, seed), "full pattern read back from flash");
+  check(flashMatches(s), "full pattern read back from flash");
 
   check(s.commit(), "commit() without changes returns true");
 
   // One byte in the last page: the other pages must be kept
-  const uint8_t last = pattern(n - 1, seed) ^ 0x5A;
-  s.write(n - 1, last);
+  s.write(n - 1, pattern(n - 1, seed) ^ 0x5A);
   check(s.commit(), "commit() of a single changed byte returns true");
-  reload(s);
-  check(s.read(n - 1) == last && matchesPattern(s, 0, n - 1, seed), "single byte changed, all other bytes kept");
+  check(flashMatches(s), "single byte changed, all other bytes kept");
 
   // put()/get() of a multi-byte value
   const uint32_t value = 0xC0FFEE00UL | seed;
   s.put(4, value);
   check(s.commit(), "commit() after put() returns true");
-  reload(s);
   uint32_t got = 0;
-  s.get(4, got);
+  inFlash(s).get(4, got);
   check(got == value, "get() returns the value stored with put()");
 
   // Out of range access must be ignored
@@ -202,12 +247,7 @@ void testStore(Store &s, const char *name, size_t expectedLength)
   // Erase
   s.erase();
   check(s.commit(), "commit() after erase() returns true");
-  reload(s);
-  bool erased = true;
-  for (size_t i = 0; i < n; i++)
-    if (s.read(i) != 0xFF)
-      erased = false;
-  check(erased, "all bytes read 0xFF after erase()");
+  check(flashMatches(s), "all bytes read 0xFF after erase()");
 
   check(configBytesKept(cfg), "read protection, user and write protection option bytes unchanged");
 }
@@ -301,9 +341,8 @@ void runTests()
   for (size_t i = 0; i < area2.length(); i++)
     area2.write(i, pattern(i, 22));
   ok = area2.commit() && ok;
-  reload(EEPROM);
-  reload(area2);
-  check(ok && matchesPattern(EEPROM, 0, EEPROM.length(), 11) && matchesPattern(area2, 0, area2.length(), 22),
+  check(ok && matchesPattern(inFlash(EEPROM), 0, EEPROM.length(), 11)
+           && matchesPattern(inFlash(area2), 0, area2.length(), 22),
         "writing one area leaves the other intact");
   area2.erase();
   area2.commit();
