@@ -68,7 +68,8 @@
   ch32v30x_flash.c (except FLASH_Lock_Fast(), see below).
   - Only 256-byte pages whose content changed are erased and rewritten (less wear, faster commit).
   - Above 120 MHz HCLK must be halved while the flash is erased or programmed (shared V2x/V3x RM, flash chapter).
-    Interrupts are disabled for that time; millis()/micros() run at half rate for those few milliseconds.
+    Interrupts are disabled for one 256-byte page at a time (~18 ms on a V307); millis()/micros() miss
+    the ticks of that time, so they fall behind by the total write time.
   - begin() refuses to use the area (length() == 0) when the sketch itself extends into it.
   - The data survives a re-upload only if the uploader does not mass-erase the chip.
 */
@@ -123,9 +124,10 @@ static void eepromWaitUartsIdle(void)
   }
 }
 
-static bool eepromCommitFlash(const uint8_t *data, size_t size)
+// Erases and programs one 256-byte page. Above 120 MHz HCLK is halved and interrupts are off for
+// just this page (~18 ms on a V307), not for the whole commit.
+static void eepromWritePage(uint32_t pageAddr, const uint8_t *src)
 {
-  const uint32_t addr = eepromAddr();
   const uint32_t cfgr0 = RCC->CFGR0;
   const bool halve = SystemCoreClock > 120000000UL;
   uint32_t gintenr = 0;
@@ -139,21 +141,27 @@ static bool eepromCommitFlash(const uint8_t *data, size_t size)
     noInterrupts();
     RCC->CFGR0 = (cfgr0 & ~RCC_HPRE) | RCC_HPRE_DIV2;
   }
-  FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
-  for (uint32_t p = 0; p < size; p += EEPROM_FAST_PAGE) {
-    if (memcmp(data + p, (const void *)(addr + p), EEPROM_FAST_PAGE) == 0)
-      continue;     // page unchanged, save an erase cycle
-    FLASH_ErasePage_Fast(addr + p);
-    FLASH_ProgramPage_Fast(addr + p, (uint32_t *)(data + p));
-  }
-  // V20x FLASH_Lock_Fast() sets LOCK, V30x sets only FLOCK: set both so neither stays unlocked
-  FLASH_Lock_Fast();
-  FLASH_Lock();
+  FLASH_ErasePage_Fast(pageAddr);
+  FLASH_ProgramPage_Fast(pageAddr, (uint32_t *)src);
   if (halve) {
     RCC->CFGR0 = cfgr0;
     if (gintenr & 0x8)    // MIE
       interrupts();
   }
+}
+
+static bool eepromCommitFlash(const uint8_t *data, size_t size)
+{
+  const uint32_t addr = eepromAddr();
+  FLASH_Unlock_Fast();    // unlocks both the FPEC (KEYR) and fast mode (MODEKEYR)
+  for (uint32_t p = 0; p < size; p += EEPROM_FAST_PAGE) {
+    if (memcmp(data + p, (const void *)(addr + p), EEPROM_FAST_PAGE) == 0)
+      continue;     // page unchanged, save an erase cycle
+    eepromWritePage(addr + p, data + p);
+  }
+  // V20x FLASH_Lock_Fast() sets LOCK, V30x sets only FLOCK: set both so neither stays unlocked
+  FLASH_Lock_Fast();
+  FLASH_Lock();
   return memcmp(data, (const void *)addr, size) == 0;
 }
 #endif

@@ -64,7 +64,9 @@ upstream openwch/arduino_core_ch32, so data written by either version is read ba
  - `commit()` only erases and rewrites the 256-byte flash pages that changed, and verifies the result. It returns `false` on failure.
  - If the sketch is so large that it reaches into the last 1 KB of flash, `begin()` leaves `length()` at 0 and `commit()` returns `false`.
  - When the CPU runs above 120 MHz (e.g. 144 MHz), HCLK is halved while the flash is written, as the reference manual requires.
-   Interrupts are disabled during the write (a few milliseconds), so `millis()` may fall slightly behind.
+   Interrupts are disabled for one 256-byte page at a time (about 18 ms on a CH32V307). `millis()` and `micros()`
+   fall behind by the time spent writing, and serial data received during that time is lost.
+ - Writing takes about 18 ms per changed 256-byte page (measured on a CH32V307), so a full 1 KB `commit()` takes about 75 ms.
  - Uploading a new sketch keeps the EEPROM data only if the uploader does not erase the whole chip.
 
 ### **How to use this library**
