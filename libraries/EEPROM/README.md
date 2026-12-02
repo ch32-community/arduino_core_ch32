@@ -13,6 +13,7 @@ Ported to CH32 by Maxint R&D, based on multiple sources:
 ## Table of contents
 - [CH32V003 emulated EEPROM](#ch32v003-emulated-eeprom)
 - [CH32 boards with larger emulated EEPROM](#ch32-boards-with-larger-emulated-eeprom)
+- [CH32V20x/CH32V30x emulated EEPROM](#ch32v20xch32v30x-emulated-eeprom)
 - [How to use this library](#how-to-use-this-library)
 - [Library functions](#library-functions)
 - [Features & limitations](#features--limitations)
@@ -51,9 +52,25 @@ The remainder can be used for EEPROM values and their inverse. The method to wri
  -   128B => 2+(128-16)/2=2+56=58B:   CH32V103, CH32V20x, CH32V30x/31x
  -   256B => 2+(256-16)/2=2+120=122B: CH32V002/V004/V006/V007, CH32X033/X035
  
-Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033.
+Currently tested to work: CH32V003/CH32V002/CH32V006/CH32X033, CH32V203/CH32V307.
 (CH32VM00X required updated ch32v00x_flash.c from latest EVT code)
 Future releases of this library may support other CH32 processors and allow for larger memory sizes.
+
+### CH32V20x/CH32V30x emulated EEPROM
+On the CH32V20x (e.g. CH32V203) and CH32V30x (e.g. CH32V307) the user option bytes area is 128 bytes, giving 2+56 = 58 bytes
+of emulated EEPROM. These chips differ from the CH32V003 in a few ways, which the library takes care of:
+ - Each byte is written together with its inverse, as the WCH SDK does. An erased option byte reads 0xE339 instead of 0xFFFF;
+   the library writes every byte, 0xFF included, and reports an erased byte as 0xFF.
+ - `commit()` erases and rewrites the whole area, about 150 ms on a CH32V307 (17 ms erase plus 2 ms per byte).
+   It reads the data back and returns `false` if it was not stored correctly.
+ - Above 120 MHz (e.g. 144 MHz) HCLK is halved while the flash is written, as the reference manual requires, and interrupts
+   are disabled for one flash operation at a time (at most about 17 ms). `millis()` and `micros()` fall behind by the time
+   spent writing, and serial data received during that time is lost.
+ - Every `commit()` also rewrites the chip's read protection, write protection and user configuration bytes (with their
+   current values). Avoid losing power during a commit.
+
+Tested on CH32V203 at 120 and 144 MHz and on CH32V307 at 96 and 144 MHz.
+
 
 ### **How to use this library**
 To use the library in your sketch you'll need to reference the library header file. You do this by adding an include directive to the top of your sketch. The library provides a global object variable named `EEPROM`. You use this object to access the library functions that are listed below.
