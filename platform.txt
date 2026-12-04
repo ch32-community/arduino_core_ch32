@@ -10,6 +10,8 @@ version=1.2
 # OpenOCD & Compiler Path (Update version when updated)
 toolchain_dir={runtime.tools.riscv-gcc-15.0.0.path}
 openocd_dir={runtime.tools.openocd-2.12.path}
+openocd_mac.dir={runtime.tools.openocd-wch.path}
+
 
 # Compile variables
 # ----------------------
@@ -180,11 +182,6 @@ recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -A "{build.path}/{build
 recipe.size.regex=^(?:\.text|\.data|\.rodata)\s+([0-9]+).*
 recipe.size.regex.data=^(?:\.data|\.bss|\.noinit)\s+([0-9]+).*
 
-
-
-
-
-
 # Uploader tool
 ## WCH-LinkE
 tools.WCH_linkE.path={openocd_dir}/bin/
@@ -192,10 +189,10 @@ tools.WCH_linkE.cmd=openocd
 tools.WCH_linkE.upload.params.verbose=
 tools.WCH_linkE.upload.params.quiet=
 tools.WCH_linkE.upload.config={runtime.tools.openocd.path}/bin/wch-riscv.cfg
+# macOS: OpenOCD keeps MounRiver's folder layout
+tools.WCH_linkE.path.macosx={openocd_mac.dir}/OpenOCD/OpenOCD/bin/
+tools.WCH_linkE.upload.config.macosx={openocd_mac.dir}/OpenOCD/OpenOCD/bin/wch-riscv.cfg
 tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -c init -c halt -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
-
-#tools.WCH_linkE.upload.pattern="{path}{cmd}" -f {upload.config} -c init -c halt -c "program {{build.path}/{build.project_name}.elf}; verify_image {{build.path}/{build.project_name}.elf}; wlink_reset_resume;  exit;"
-
 
 ## WCH-ISP
 tools.wchisp.path={runtime.tools.wchisp.path}/
@@ -228,3 +225,7 @@ debug.server=openocd
 debug.server.openocd.path={openocd_dir}/bin/openocd
 debug.server.openocd.scripts_dir={openocd_dir}/scripts
 debug.server.openocd.script={openocd_dir}/bin/wch-riscv.cfg
+
+debug.server.openocd.path.macosx={openocd_mac.dir}/OpenOCD/OpenOCD/bin/openocd
+debug.server.openocd.scripts_dir.macosx={openocd_mac.dir}/OpenOCD/OpenOCD/bin/
+debug.server.openocd.script.macosx={openocd_mac.dir}/OpenOCD/OpenOCD/bin/wch-riscv.cfg
