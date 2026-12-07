@@ -64,46 +64,36 @@ WEAK const PinMap PinMap_I2C_SCL[] = {
 WEAK const PinMap PinMap_TIM[] = {
 // Pins get remapped in groups as below
 
-// TODO - check this V003J4 note to see what applies for V002
 // NOTE: PD_1, PD_4, and PD_5 are on the same pin as SWIO
-// WARNING cannot use CHx and CHxN simultaneously (they are the same channel), such as with PA_1 and PA_2
 // WARNING using one timer in a group means only timers in that group can be used because all pins in that group are
-// remapped together. So for ex. you can't use PA_1 and PD_4_ALT3 together.
+// remapped together. So for ex. you can't use PA_1 and PD_6 together.
+// WARNING Tone() takes over Timer 2 so PWM (AnalogWrite()) will not work with 
+// Timer 2 (PA_1_ALT1 is provided as an alternate) when Tone() is in use.
 
-// Hint - you can save space by commenting out groups and pins you don't use
+// There are MANY different possible remappings. See CH32V00X Reference Manual pages 72 and 73.
+
 // Hint - you can save space by defining your own PinMap_TIM[] in your code which will override this WEAK definition
 
 // CH32V002J4M6 SOP8 pins: PA1/2, PC1/2/4, PD1/4/5/6, A0-2/5-7, PA1/A1=PD6/A6/RX/TX', PD1=SWIO=PD4=PD5/TX/RX'
 
+  {PC_1,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap7_TIM1_ENABLE, 2) | CH_PIN_INV_BIT}, // TIM1_CH2N
+  {PC_2,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap7_TIM1_ENABLE, 3) | CH_PIN_INV_BIT}, // TIM1_CH3N
+  {PC_4,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap7_TIM1_ENABLE, 1)}, // TIM1_CH1
 
-// Timer1 Groups  
-  {PD_2,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 1)}, // TIM1_CH1
-  {PA_1,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 2)}, // TIM1_CH2
-//  {PC_3,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 3)}, // TIM1_CH3, no PC3 on J4
-  {PC_4,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 4)}, // TIM1_CH4
-  {PD_0,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 1) | CH_PIN_INV_BIT}, // TIM1_CH1N
-  {PA_2,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 2) | CH_PIN_INV_BIT}, // TIM1_CH2N
-  {PD_1,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 3) | CH_PIN_INV_BIT}, // TIM1_CH3N
-// TIM1 Remap1 is the same as Default except T1ETR moves from default PC5 to remap PD4. So these pins are not included to save space.
+  {PC_4_ALT1,  TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap3_TIM1_ENABLE, 1)}, // TIM1_CH1
+  {PD_4,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap3_TIM1_ENABLE, 4)}, // TIM1_CH4
 
-//  {PD_0,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 1)}, // TIM1_CH1N
-//  {PA_2,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 2)}, // TIM1_CH2N
-//  {PA_1,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 2)}, // TIM1_CH2
-//  {PD_1,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 3)}, // TIM1_CH3N
-//  {PC_4,       TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM1_DISABLE, 4)}, // TIM1_CH4
+  {PA_1_ALT1,  TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_FullRemap_TIM1_ENABLE, 2)},     // TIM1_CH2
+  {PA_2_ALT1,  TIM1, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_FullRemap_TIM1_ENABLE, 3)},     // TIM1_CH3
 
-// Timer2 Groups
-  {PD_4,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM2_DISABLE, 1)}, // TIM2_CH1
-//  {PD_3,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM2_DISABLE, 2)}, // TIM2_CH2, no PD3 on J4
-//  {PC_0,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM2_DISABLE, 3)}, // TIM2_CH3, no PC0 on J4
-//  {PD_7,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_Remap_TIM2_DISABLE, 4)}, // TIM2_CH4, no PD7 on J4
+  {PA_1,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap5_TIM2_ENABLE, 2)}, // TIM2_CH2
+  {PA_2,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap5_TIM2_ENABLE, 3)}, // TIM2_CH3
 
-//  {PC_5,  	   TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap2_TIM2_ENABLE, 1)}, // TIM2_CH1, no PC5 on J4
-  {PC_2,  	   TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap2_TIM2_ENABLE, 2)}, // TIM2_CH2
-//  {PC_0,  	   TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap2_TIM2_ENABLE, 3)}, // TIM2_CH3, no PC0 on J4
-  {PC_1,  	   TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap2_TIM2_ENABLE, 4)}, // TIM2_CH4
+  {PD_5,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap3_TIM2_ENABLE, 4)}, // TIM2_CH4
+  {PD_6,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap3_TIM2_ENABLE, 3)}, // TIM2_CH3
 
   {NC,         NP,   0}
+
 };
 #endif
 
