@@ -1,3 +1,7 @@
+// Alternate pin names
+#define PA_1_ALT1              (PA_1  | ALT1)
+#define PA_2_ALT1              (PA_2  | ALT1)
+
 /* SYS_WKUP */
 #ifdef PWR_WAKEUP_PIN1
   SYS_WKUP1 = PA_0,
