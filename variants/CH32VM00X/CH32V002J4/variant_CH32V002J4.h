@@ -44,17 +44,7 @@
 #define PA1_ALT1              (PA1  | ALT1)
 #define PA2_ALT1              (PA2  | ALT1)
 #define PC4_ALT1              (PC4  | ALT1)
-#define PD1_ALT1              (PD1  | ALT1)
 
-#define PA1_ALT2              (PA1  | ALT2)
-#define PA2_ALT2              (PA2  | ALT2)
-#define PC1_ALT2              (PC1  | ALT2)
-#define PC4_ALT2              (PC4  | ALT2)
-#define PD1_ALT2              (PD1  | ALT2)
-
-#define PC4_ALT3              (PC4  | ALT3)
-#define PC1_ALT3              (PC1  | ALT3)
-#define PD4_ALT3              (PD4  | ALT3)
 
 #define NUM_DIGITAL_PINS        9
 #define NUM_ANALOG_INPUTS       8
