@@ -65,10 +65,10 @@ WEAK const PinMap PinMap_TIM[] = {
 // Pins get remapped in groups as below
 
 // NOTE: PD_1, PD_4, and PD_5 are on the same pin as SWIO
-// WARNING using one timer in a group means only timers in that group can be used because all pins in that group are
+// WARNING using one pin in a group means only pins in that group can be used because all pins in that group are
 // remapped together. So for ex. you can't use PA_1 and PD_6 together.
 // WARNING Tone() takes over Timer 2 so PWM (AnalogWrite()) will not work with 
-// Timer 2 (PA_1_ALT1 is provided as an alternate) when Tone() is in use.
+// Timer 2 (so PA_1_ALT1 and PA_2_ALT1 provided as an alternate) when Tone() is in use (but then PCx pins can't be used).
 
 // There are MANY different possible remappings. See CH32V00X Reference Manual pages 72 and 73.
 
@@ -93,7 +93,6 @@ WEAK const PinMap PinMap_TIM[] = {
   {PD_6,       TIM2, CH_PIN_DATA_EXT(CH_MODE_OUTPUT_50MHz, CH_CNF_OUTPUT_AFPP, NOPULL, AFIO_PartialRemap3_TIM2_ENABLE, 3)}, // TIM2_CH3
 
   {NC,         NP,   0}
-
 };
 #endif
 
