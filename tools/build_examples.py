@@ -20,6 +20,7 @@ TINYUSB_OPTIONS = {
     'CH32V20x': 'tinyusb_usbd',
     'CH32V30x': 'tinyusb_usbfs',
     'CH32V4x7': None,  # Always enabled; this family has no USB menu.
+    'CH32X035': 'usbcdc',  # USBFS; the default 48 MHz clock is required.
 }
 
 SUCCEEDED = "\033[32msucceeded\033[0m"

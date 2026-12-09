@@ -642,8 +642,8 @@ CH32X035_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
 # USB support
 CH32X035_EVT.menu.usb.none=None
 CH32X035_EVT.menu.usb.none.build.usb_flags=
-CH32X035_EVT.menu.usb.usbcdc=USB CDC Serial for CH32X033/35 (TODO)
-CH32X035_EVT.menu.usb.usbcdc.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
+CH32X035_EVT.menu.usb.usbcdc=Adafruit TinyUSB for CH32X033/35 (48MHz clock)
+CH32X035_EVT.menu.usb.usbcdc.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_USBFS=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
 
 
 
