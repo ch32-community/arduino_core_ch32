@@ -18,8 +18,10 @@ the MemBrowse target generator. It selects these representative processors from
 | L10x | CH32L103C8T6 |
 | V4x7 | ADAFRUIT_METRO_CH32V407, ADAFRUIT_METRO_CH32V467 |
 
-The suite has 65 configurations and runs up to four concurrently. Smaller
-package variants and alternate boards such as QTPy and LANA TNY are excluded.
+The suite has 68 configurations and runs up to four concurrently. Smaller
+package variants and alternate boards such as QTPy and LANA TNY are excluded,
+except for the X035 USB builds below, which also cover the Seeed Studio XIAO
+CH32X035.
 
 Edit `BUILD_CASES` near the top of `tools/miscellaneous_builds.py` to change the
 sketches and compiler configurations. `DEFAULT_BOARD_OPTIONS` sets optimization
@@ -50,6 +52,8 @@ flags does not automatically change the label. CI and MemBrowse share this list.
 | ArduinoFadeExample | `-Os`, LTO, only TIM | All selected processors |
 | i2c_scanner | `-Os`, LTO, only I2C and UART | V003 and V002 |
 | SimpleSerialRead | `-Os`, LTO, only UART, each supported Serial selection | All selected processors |
+| USBSerial | `-Os`, LTO, 48 MHz, USB CDC Serial (`usbfs_x035` stack) | CH32X035G8U, XIAO_CH32X035 |
+| i2c_scanner | `-Os`, LTO, XIAO defaults (USB CDC, I2C1 on PC18/PC19) | XIAO_CH32X035 |
 
 Serial ports are discovered from each variant's `PIN_SERIALn_RX` and
 `PIN_SERIALn_TX` definitions. Family menu choices that a processor does not
@@ -65,6 +69,10 @@ file. This loads the original variant, clears its default module definitions,
 and enables only the requested modules via `CI_ENABLE_*` compiler definitions.
 Variant files are unchanged. Builds retain debug symbols for memory analysis.
 USB retains each board's default setting; it is enabled on the Metro V4x7 boards.
+The X035 USB builds are listed after the Metro builds in
+`tools/miscellaneous_builds.py`. They select USB CDC explicitly and keep each
+board's peripheral defaults. The XIAO builds use its default 16K TinyUF2 flash
+layout, so they link at 0x4000 and produce a `.uf2`.
 
 MemBrowse report and onboarding workflows include the suite automatically.
 The report workflow processes it as the `Miscellaneous` group. MemBrowse target
