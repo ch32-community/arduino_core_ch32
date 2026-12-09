@@ -25,7 +25,7 @@ comments can also follow a board name. Comment-only files add no exclusions.
 
 Rules in parent directories apply to all examples below them. The library-level
 TinyUSB `.skip.txt` excludes V003/VM00X (no USB peripheral), V103 (its TinyUSB port
-is marked non-working), and L103/X035 (no implemented MCU mapping in the current
+is marked non-working), and L103 (no implemented MCU mapping in the current
 CH32 TinyUSB port). Having a USB peripheral alone does not establish TinyUSB
 support. Update this rule and `TINYUSB_OPTIONS` in `tools/build_examples.py` when
 additional ports become available.
