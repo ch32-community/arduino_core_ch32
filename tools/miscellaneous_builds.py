@@ -120,6 +120,32 @@ def miscellaneous_builds(package='local:ch32v'):
                 'linker_vars': '__FLASH_SIZE=491520 __RAM_SIZE=203776 __FLASH_ORIGIN=0x8000',
             }
 
+    # CH32X035 native USB CDC (core usbfs_x035 stack) on the family board, and
+    # the XIAO's defaults: CDC with the board's VID/PID, linked above its 16K
+    # TinyUF2 bootloader. The XIAO Wire build covers I2C1 on the SDI pins
+    # PC18/PC19, which pin_function() releases from debug on CH32X035 only.
+    x035_usb_builds = (
+        ('CH32X035G8U_USBCDC', 'CH32X035_EVT:pnum=CH32X035G8U,clock=48MHz_HSI,usb=cdc',
+         'examples/USBSerial', '__FLASH_SIZE=63488 __RAM_SIZE=20480'),
+        ('XIAO_CH32X035_USBCDC', 'XIAO_CH32X035:flash=uf2,usb=cdc',
+         'examples/USBSerial', '__FLASH_SIZE=47104 __RAM_SIZE=20480 __FLASH_ORIGIN=0x4000'),
+        ('XIAO_CH32X035_Wire', 'XIAO_CH32X035:flash=uf2,usb=cdc',
+         'libraries/Wire/examples/i2c_scanner',
+         '__FLASH_SIZE=47104 __RAM_SIZE=20480 __FLASH_ORIGIN=0x4000'),
+    )
+    defaults = ','.join(f'{menu}={choice}' for menu, choice in DEFAULT_BOARD_OPTIONS.items())
+    for label, board_options, sketch, linker_vars in x035_usb_builds:
+        name = f'{label}-{Path(sketch).name}'
+        yield {
+            'name': name,
+            'fqbn': f'{package}:{board_options},{defaults}',
+            'sketch': sketch,
+            'build_properties': {},
+            'build_dir': f'build/Miscellaneous/{name}',
+            'ld': 'system/CH32X035/SRC/Ld/Link.ld',
+            'linker_vars': linker_vars,
+        }
+
 
 def make_build(case, processor, board, port, package, properties, prefix, series):
     label = case['label'].format(port=port)
