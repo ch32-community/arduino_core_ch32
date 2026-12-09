@@ -121,16 +121,40 @@
 #endif
 
 // UART Definitions
-#ifndef SERIAL_UART_INSTANCE
-  #define SERIAL_UART_INSTANCE  1
+// CH32X035:
+//    RX: PB11=RX1 (D7), PA3=RX2 (D3), PB4=RX3 (D14), PB1=RX4 (D15)
+//    TX: PB10=TX1 (D6), PA2=TX2 (D2), PB3=TX3 (D13), PB0=TX4 (D12)
+#ifndef BOARD_DEFAULT_SERIAL
+  #define BOARD_DEFAULT_SERIAL 1
 #endif
-// Default pin used for generic 'Serial' instance
-// Mandatory for Firmata
-#ifndef PIN_SERIAL_RX
-  #define PIN_SERIAL_RX         PB11
+
+// Default pins for each hardware serial port.
+#ifndef PIN_SERIAL1_RX
+  #define PIN_SERIAL1_RX     PB11  /* UART1 default RX pin */
 #endif
-#ifndef PIN_SERIAL_TX
-  #define PIN_SERIAL_TX         PB10
+#ifndef PIN_SERIAL1_TX
+  #define PIN_SERIAL1_TX     PB10  /* UART1 default TX pin */
+#endif
+
+#ifndef PIN_SERIAL2_RX
+  #define PIN_SERIAL2_RX     PA3  /* UART2 default RX pin */
+#endif
+#ifndef PIN_SERIAL2_TX
+  #define PIN_SERIAL2_TX     PA2  /* UART2 default TX pin */
+#endif
+
+#ifndef PIN_SERIAL3_RX
+  #define PIN_SERIAL3_RX     PB4  /* UART3 default RX pin */
+#endif
+#ifndef PIN_SERIAL3_TX
+  #define PIN_SERIAL3_TX     PB3  /* UART3 default TX pin */
+#endif
+
+#ifndef PIN_SERIAL4_RX
+  #define PIN_SERIAL4_RX     PB1  /* UART4 default RX pin */
+#endif
+#ifndef PIN_SERIAL4_TX
+  #define PIN_SERIAL4_TX     PB0  /* UART4 default TX pin */
 #endif
 
 /*----------------------------------------------------------------------------

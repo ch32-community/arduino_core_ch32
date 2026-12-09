@@ -5,9 +5,12 @@ __stack_size = 2048;
 PROVIDE( _stack_size = __stack_size );
 
 
+/* Boards may reserve the start of flash for a bootloader (e.g. 16 KiB TinyUF2
+ * on the Seeed Studio XIAO CH32X035): platform.txt passes build.flash_offset
+ * as __FLASH_ORIGIN, and the application gets the rest of the 62 KiB. */
 MEMORY
-{  
-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 62K
+{
+	FLASH (rx) : ORIGIN = DEFINED(__FLASH_ORIGIN) ? __FLASH_ORIGIN : 0, LENGTH = 62K - (DEFINED(__FLASH_ORIGIN) ? __FLASH_ORIGIN : 0)
 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
 }
 

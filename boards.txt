@@ -676,22 +676,25 @@ XIAO_CH32X035.debug.tool=gdb-WCH_LinkE
 # identify the board on the port list (the bootloader MSC uses 0x2886/0x0035).
 XIAO_CH32X035.build.vid=0x2886
 XIAO_CH32X035.build.pid=0x8035
-# UF2 family of this chip's TinyUF2 port (see tools/uf2conv/uf2families.json).
+XIAO_CH32X035.vid.0=0x2886
+XIAO_CH32X035.pid.0=0x8035
+# UF2 family of this chip's TinyUF2 port (CH32V; see microsoft/uf2 uf2families.json).
 XIAO_CH32X035.build.uf2_family=0x699B62EC
 
 # Flash layout: the board ships with a 16K TinyUF2 bootloader (app at 0x4000).
 XIAO_CH32X035.menu.flash.uf2=16K Bootloader (app at 0x4000, default)
 XIAO_CH32X035.menu.flash.uf2.upload.maximum_size=47104
-XIAO_CH32X035.menu.flash.uf2.build.ldscript=Link_app_0x4000.ld
 XIAO_CH32X035.menu.flash.uf2.build.flash_offset=0x4000
 XIAO_CH32X035.menu.flash.bare=Bare Chip (app at 0x0000)
 XIAO_CH32X035.menu.flash.bare.upload.maximum_size=63488
-XIAO_CH32X035.menu.flash.bare.build.ldscript=Link.ld
+XIAO_CH32X035.menu.flash.bare.build.flash_offset=0
 
-XIAO_CH32X035.menu.usb.cdc=USB CDC Serial (default)
+XIAO_CH32X035.menu.usb.cdc=WCH usbfs_x035 CDC Serial (default, 48MHz clock)
 XIAO_CH32X035.menu.usb.cdc.build.usb_flags=-DCH32X035_USB_CDC -DUSB_VID={build.vid} -DUSB_PID={build.pid}
 XIAO_CH32X035.menu.usb.uart=Hardware UART
 XIAO_CH32X035.menu.usb.uart.build.usb_flags=
+XIAO_CH32X035.menu.usb.usbcdc=Adafruit TinyUSB for CH32X033/35 (TODO)
+XIAO_CH32X035.menu.usb.usbcdc.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 -DUSB_VID={build.vid} -DUSB_PID={build.pid} "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
 
 
 # Upload menu: UF2 first so it is the default - the board ships with the
@@ -699,7 +702,10 @@ XIAO_CH32X035.menu.usb.uart.build.usb_flags=
 XIAO_CH32X035.menu.upload_method.uf2Method=UF2 (TinyUF2 bootloader, app at 0x4000)
 XIAO_CH32X035.menu.upload_method.uf2Method.upload.protocol=
 XIAO_CH32X035.menu.upload_method.uf2Method.upload.options=
-XIAO_CH32X035.menu.upload_method.uf2Method.upload.tool=uf2conv
+XIAO_CH32X035.menu.upload_method.uf2Method.upload.tool=uf2
+XIAO_CH32X035.menu.upload_method.uf2Method.upload.tool.default=uf2
+XIAO_CH32X035.menu.upload_method.uf2Method.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
+XIAO_CH32X035.menu.upload_method.uf2Method.build.preferred_out_format=uf2
 XIAO_CH32X035.menu.upload_method.swdMethod=WCH-SWD
 XIAO_CH32X035.menu.upload_method.swdMethod.upload.protocol=
 XIAO_CH32X035.menu.upload_method.swdMethod.upload.options=
@@ -709,6 +715,22 @@ XIAO_CH32X035.menu.upload_method.ispMethod.upload.protocol=
 XIAO_CH32X035.menu.upload_method.ispMethod.upload.options=
 XIAO_CH32X035.menu.upload_method.ispMethod.upload.tool=wchisp
 
+
+# U(S)ART select
+XIAO_CH32X035.menu.xserial.boardDefault=Serial=Board Default
+XIAO_CH32X035.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+XIAO_CH32X035.menu.xserial.serial1=Serial=Serial1
+XIAO_CH32X035.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+XIAO_CH32X035.menu.xserial.serial2=Serial=Serial2
+XIAO_CH32X035.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
+XIAO_CH32X035.menu.xserial.serial3=Serial=Serial3 (X035 only)
+XIAO_CH32X035.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
+XIAO_CH32X035.menu.xserial.serial4=Serial=Serial4
+XIAO_CH32X035.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
+XIAO_CH32X035.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
+XIAO_CH32X035.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+XIAO_CH32X035.menu.xserial.none=No Serial (smallest sketch)
+XIAO_CH32X035.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
 
 # Clock Select
 XIAO_CH32X035.menu.clock.48MHz_HSI=48MHz Internal
