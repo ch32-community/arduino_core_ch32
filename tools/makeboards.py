@@ -403,8 +403,42 @@ def make_boards_txt():
                 blocks.append('\n'.join(lines))
     for name, s in uf2_board_list.items():
         blocks += ['\n'.join(lines) for lines in uf2_boards(name, s)]
+    blocks += ['\n'.join(lines) for lines in jaywalk_board()]
     # blocks are separated by two empty lines
     return '\n\n\n'.join(blocks) + '\n'
+
+
+def jaywalk_board():
+    """The upload method selects both the V203 flash layout and the file format."""
+    name = 'adafruit_jaywalk'
+    variant = 'CH32V203G6_ADAFRUIT_JAYWALK'
+    mcu = mcu_list['QingKe-V4B']
+    settings = {
+        'name': 'Adafruit Jaywalk',
+        'vid.0': '0x239A', 'pid.0': '0x8189',
+        'build.core': 'arduino', 'build.series': 'CH32V20x', 'build.chip': 'CH32V203',
+        'build.board': variant, 'build.variant': f'CH32V20x/{variant}',
+        'build.variant_h': f'variant_{variant}.h',
+        'build.mcu': 'QingKe-V4B', 'build.march': mcu['march'], 'build.mabi': mcu['mabi'],
+        'build.ch_extra_lib': mcu['ch_extra_lib'], 'build.math_lib_gcc': '-lm', 'build.IQ_math_RV32': '',
+        'build.f_cpu': 96000000, 'build.flags.clock': '-DSYSCLK_FREQ_96MHz_HSI=96000000 -DF_CPU=96000000',
+        'build.usb_flags': usb_list['tinyusb_usbd']['usb_flags'],
+        'build.serial_flags': '-DSERIAL_UART_INSTANCE=1',
+        # Use the reset-time UID for TinyUSB_Port_GetSerialNumber(uint8_t*).
+        'build.flags.ldflags': '--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset}'
+                              ' -Wl,--defsym=_Z28TinyUSB_Port_GetSerialNumberPh=jaywalkUsbSerial',
+        'upload.maximum_size': 224 * 1024, 'upload.maximum_data_size': 10 * 1024,
+    }
+    base = ['#' * 78, '## Adafruit Jaywalk', ''] + [f'{name}.{k}={v}' for k, v in settings.items()]
+    # Default to the installed 24 KiB TinyUF2 bootloader. The WCH tools use
+    # the full flash at address zero for factory provisioning and recovery.
+    menu = f'{name}.menu.upload_method.uf2'
+    uf2 = [f'{menu}=TinyUF2 (USB drive)', f'{menu}.upload.tool=uf2', f'{menu}.upload.tool.default=uf2',
+           f'{menu}.upload.protocol=', f'{menu}.build.board={variant}_UF2',
+           f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
+           f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
+           f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}']
+    return [base, opt(name, {}), dbg(name, {}), uf2, upload(name, {})]
 
 
 def uf2_boards(name, s):

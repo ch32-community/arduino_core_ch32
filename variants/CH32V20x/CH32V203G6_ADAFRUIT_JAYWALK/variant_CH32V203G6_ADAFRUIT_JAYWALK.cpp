@@ -1,0 +1,82 @@
+/**
+ *******************************************************************************
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * All rights reserved.
+ *
+ * This software component is licensed by WCH under BSD 3-Clause license,
+ * the "License"; You may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *                        opensource.org/licenses/BSD-3-Clause
+ *
+ *******************************************************************************
+ */
+
+#include "hw_config.h"
+#include "pins_arduino.h"
+#include <string.h>
+
+// Digital PinName array
+const PinName digitalPin[] = {
+    PA_0,  // D0/A0
+    PA_1,  // D1/A1
+    PA_2,  // D2/A2
+    PA_3,  // D3/A3
+    PA_4,  // D4/A4
+    PA_5,  // D5/A5
+    PA_6,  // D6/A6
+    PA_7,  // D7/A7
+    PA_8,  // D8
+    PA_9,  // D9
+    PA_10, // D10
+    PA_11, // D11
+    PA_12, // D12
+    PA_13, // D13
+    PA_14, // D14
+    PA_15, // D15
+    PB_0,  // D16/A8
+    PB_1,  // D17/A9
+    PB_2,  // D18
+    PB_3,  // D19
+    PB_4,  // D20
+    PB_5,  // D21
+    PB_6,  // D22
+    PB_7,  // D23
+    PB_8,  // D24
+};
+
+// Analog (Ax) pin number array
+const uint32_t analogInputPin[] = {
+    0,  // A0,  PA0
+    1,  // A1,  PA1
+    2,  // A2,  PA2
+    3,  // A3,  PA3
+    4,  // A4,  PA4
+    5,  // A5,  PA5
+    6,  // A6,  PA6
+    7,  // A7,  PA7
+    16, // A8,  PB0
+    17  // A9,  PB1
+};
+
+extern "C" {
+
+// Filled by the D6 reset stub, before the first fetch from extended flash.
+uint32_t jaywalk_uid[3];
+
+// The Jaywalk link recipe redirects the TinyUSB port's serial-number reader.
+__attribute__((used, externally_visible))
+uint8_t jaywalkUsbSerial(uint8_t serial_id[16]) {
+  memcpy(serial_id, jaywalk_uid, sizeof(jaywalk_uid));
+  return sizeof(jaywalk_uid);
+}
+
+void pre_init(void) {
+  // Enable access to the full 224 KiB, then relock the flash controller.
+  FLASH_Unlock_Fast();
+  FLASH_Enhance_Mode(ENABLE);
+  FLASH->CTLR |= FLASH_CTLR_FAST_LOCK;
+  FLASH_Lock();
+
+  hw_config_init();
+}
+}
