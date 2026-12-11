@@ -71,13 +71,11 @@ uint8_t jaywalkUsbSerial(uint8_t serial_id[16]) {
 }
 
 void pre_init(void) {
-  // Enable Flash enhance read mode for full 224KB
-  FLASH->KEYR = 0x45670123; // FLASH_Unlock_Fast();
-  FLASH->KEYR = 0xCDEF89AB;
-
-  FLASH->CTLR |= (1 << 24); // Enhanced Read Mode
-
-  FLASH->CTLR |= (1 << 15); // FLASH_Lock_Fast();
+  // Enable access to the full 224 KiB, then relock the flash controller.
+  FLASH_Unlock_Fast();
+  FLASH_Enhance_Mode(ENABLE);
+  FLASH->CTLR |= FLASH_CTLR_FAST_LOCK;
+  FLASH_Lock();
 
   hw_config_init();
 }
