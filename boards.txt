@@ -1337,7 +1337,7 @@ adafruit_jaywalk.build.f_cpu=96000000
 adafruit_jaywalk.build.flags.clock=-DSYSCLK_FREQ_96MHz_HSI=96000000 -DF_CPU=96000000
 adafruit_jaywalk.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
 adafruit_jaywalk.build.serial_flags=-DSERIAL_UART_INSTANCE=1
-adafruit_jaywalk.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset}
+adafruit_jaywalk.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset} -Wl,--defsym=_Z28TinyUSB_Port_GetSerialNumberPh=jaywalkUsbSerial
 adafruit_jaywalk.upload.maximum_size=229376
 adafruit_jaywalk.upload.maximum_data_size=10240
 

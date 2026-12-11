@@ -13,6 +13,7 @@
 
 #include "hw_config.h"
 #include "pins_arduino.h"
+#include <string.h>
 
 // Digital PinName array
 const PinName digitalPin[] = {
@@ -58,6 +59,16 @@ const uint32_t analogInputPin[] = {
 };
 
 extern "C" {
+
+// Filled by the D6 reset stub, before the first fetch from extended flash.
+uint32_t jaywalk_uid[3];
+
+// The Jaywalk link recipe redirects the TinyUSB port's serial-number reader.
+__attribute__((used, externally_visible))
+uint8_t jaywalkUsbSerial(uint8_t serial_id[16]) {
+  memcpy(serial_id, jaywalk_uid, sizeof(jaywalk_uid));
+  return sizeof(jaywalk_uid);
+}
 
 void pre_init(void) {
   // Enable Flash enhance read mode for full 224KB

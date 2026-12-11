@@ -185,6 +185,11 @@
 #endif
 
 // Adafruit Jaywalk Arduino USB allocation.
+#if defined(__cplusplus) && defined(USE_TINYUSB)
+#include <stdint.h>
+// Keep this port hook visible to the linker when the sketch uses LTO.
+uint8_t TinyUSB_Port_GetSerialNumber(uint8_t serial_id[16]) __attribute__((noipa, externally_visible));
+#endif
 #ifndef USB_VID
 #define USB_VID 0x239A
 #endif

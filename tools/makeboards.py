@@ -424,7 +424,9 @@ def jaywalk_board():
         'build.f_cpu': 96000000, 'build.flags.clock': '-DSYSCLK_FREQ_96MHz_HSI=96000000 -DF_CPU=96000000',
         'build.usb_flags': usb_list['tinyusb_usbd']['usb_flags'],
         'build.serial_flags': '-DSERIAL_UART_INSTANCE=1',
-        'build.flags.ldflags': '--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset}',
+        # Use the reset-time UID for TinyUSB_Port_GetSerialNumber(uint8_t*).
+        'build.flags.ldflags': '--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset}'
+                              ' -Wl,--defsym=_Z28TinyUSB_Port_GetSerialNumberPh=jaywalkUsbSerial',
         'upload.maximum_size': 224 * 1024, 'upload.maximum_data_size': 10 * 1024,
     }
     base = ['#' * 78, '## Adafruit Jaywalk', ''] + [f'{name}.{k}={v}' for k, v in settings.items()]
