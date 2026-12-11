@@ -1249,13 +1249,11 @@ CH32L10x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
 ##############################################################################
-##CH32V4x7 Board series
+##CH32V4x7_BOARDS Board
 
 CH32V4x7_BOARDS.name=CH32V4x7
 CH32V4x7_BOARDS.build.board=CH32V4x7_BOARDS
 CH32V4x7_BOARDS.debug.tool=
-
-# Shared Metro configuration: preserve the installed 32 KiB TinyUF2 bootloader.
 CH32V4x7_BOARDS.build.core=arduino
 CH32V4x7_BOARDS.build.series=CH32V4x7
 CH32V4x7_BOARDS.build.variant=CH32V4x7/ADAFRUIT_METRO
@@ -1281,11 +1279,12 @@ CH32V4x7_BOARDS.build.preferred_out_format=uf2
 CH32V4x7_BOARDS.upload.maximum_size=491520
 CH32V4x7_BOARDS.upload.maximum_data_size=203776
 
-# USB discovery identifies the family; choose the fitted chip in Board select.
+
 CH32V4x7_BOARDS.vid.0=0x239A
 CH32V4x7_BOARDS.pid.0=0x817D
 CH32V4x7_BOARDS.vid.1=0x239A
 CH32V4x7_BOARDS.pid.1=0x817F
+
 
 # Clock Select
 CH32V4x7_BOARDS.menu.clock.100MHz=100 MHz (hardware I2C)
@@ -1295,6 +1294,7 @@ CH32V4x7_BOARDS.menu.clock.200MHz=200 MHz (I3C Wire unavailable)
 CH32V4x7_BOARDS.menu.clock.200MHz.build.f_cpu=200000000
 CH32V4x7_BOARDS.menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
 
+
 # Upload menu
 CH32V4x7_BOARDS.menu.upload_method.uf2=TinyUF2 (USB drive)
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool=uf2
@@ -1302,13 +1302,13 @@ CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool.default=uf2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.protocol=
 CH32V4x7_BOARDS.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
 
-# Adafruit Metro CH32V407
+
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407=Adafruit Metro CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.board=ADAFRUIT_METRO_CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.chip=CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.pid=0x817D
 
-# Adafruit Metro CH32V467
+
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467=Adafruit Metro CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.board=ADAFRUIT_METRO_CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.chip=CH32V467

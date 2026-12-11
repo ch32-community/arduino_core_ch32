@@ -5,8 +5,8 @@
     python tools/makeboards.py --check   exit 1 if boards.txt is not what this script generates
 
 Add a board to the "pnums" of its series in board_list. All menus are
-generated from board_list; the CH32V4x7 boards, which share no menus with the
-other series, are written out in CH32V4X7_BOARDS.
+generated from board_list, and from uf2_board_list for the boards with a
+TinyUF2 bootloader (Adafruit Metro CH32V407/V467).
 """
 import argparse
 import difflib
@@ -22,6 +22,7 @@ mcu_list = {
     'QingKe-V4B': {'march': 'rv32imacxw', 'mabi': 'ilp32', 'ch_extra_lib': '-lprintf'},
     'QingKe-V4C': {'march': 'rv32imacxw', 'mabi': 'ilp32', 'ch_extra_lib': '-lprintf'},
     'QingKe-V4F': {'march': 'rv32imafcxw', 'mabi': 'ilp32f', 'ch_extra_lib': '-lprintfloat'},
+    'QingKe-V3V': {'march': 'rv32imac', 'mabi': 'ilp32', 'ch_extra_lib': ''},
 }
 
 usb_list = {
@@ -188,73 +189,31 @@ board_list = {
     },
 }
 
-# The CH32V4x7 boards: keys without the "CH32V4x7_BOARDS." prefix
-CH32V4X7_BOARDS = """\
-##############################################################################
-##CH32V4x7 Board series
+# Boards with a TinyUF2 bootloader and one variant for all boards, no EVT menus
+#   variant:     build.variant in the series folder; flash, ram: sizes after the bootloader
+#   hse:         HSE in MHz; clocks: {MHz: note}, the first one is the default
+#   uf2:         family id, application offset (size of the bootloader), USB vendor id
+#   pnums:       label, chip and USB product id (also used for discovery)
+uf2_board_list = {
+    'CH32V4x7_BOARDS': {
+        'series': 'CH32V4x7',
+        'board_name': 'CH32V4x7',
+        'variant': 'ADAFRUIT_METRO',  # shared Metro configuration
+        'mcu': 'QingKe-V3V',
+        'flash': 491520,
+        'ram': 203776,
+        'extra_flags': '-DWIRE_I3C -DOPT_I2C_SLAVE=1',
+        'hse': 25,
+        'clocks': {100: 'hardware I2C', 200: 'I3C Wire unavailable'},
+        # preserve the installed 32 KiB TinyUF2 bootloader
+        'uf2': {'family': '0x7b8c32a7', 'offset': 0x8000, 'vid': '0x239A'},
+        'pnums': {
+            'ADAFRUIT_METRO_CH32V407': {'label': 'Adafruit Metro CH32V407', 'chip': 'CH32V407', 'pid': '0x817D'},
+            'ADAFRUIT_METRO_CH32V467': {'label': 'Adafruit Metro CH32V467', 'chip': 'CH32V467', 'pid': '0x817F'},
+        },
+    },
+}
 
-name=CH32V4x7
-build.board=CH32V4x7_BOARDS
-debug.tool=
-
-# Shared Metro configuration: preserve the installed 32 KiB TinyUF2 bootloader.
-build.core=arduino
-build.series=CH32V4x7
-build.variant=CH32V4x7/ADAFRUIT_METRO
-build.variant_h=variant_ADAFRUIT_METRO.h
-build.mcu=QingKe-V3V
-build.march=rv32imac
-build.mabi=ilp32
-build.f_cpu=100000000
-build.flags.clock=-DF_CPU=100000000 -DHSE_VALUE=25000000
-build.flags.optimize=-Os
-build.flags.debug=-DNDEBUG
-build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN=0x8000
-build.math_lib_gcc=-lm
-build.ch_extra_lib=
-build.IQ_math_RV32=
-build.serial_flags=-DSERIAL_UART_INSTANCE=1
-build.extra_flags=-DWIRE_I3C -DOPT_I2C_SLAVE=1
-build.vid=0x239A
-build.usb_flags=-DUSBCON -DUSE_TINYUSB -DUSB_VID={build.vid} -DUSB_PID={build.pid} "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
-build.flash_offset=0x8000
-build.uf2_family=0x7b8c32a7
-build.preferred_out_format=uf2
-upload.maximum_size=491520
-upload.maximum_data_size=203776
-
-# USB discovery identifies the family; choose the fitted chip in Board select.
-vid.0=0x239A
-pid.0=0x817D
-vid.1=0x239A
-pid.1=0x817F
-
-# Clock Select
-menu.clock.100MHz=100 MHz (hardware I2C)
-menu.clock.100MHz.build.f_cpu=100000000
-menu.clock.100MHz.build.flags.clock=-DF_CPU=100000000 -DHSE_VALUE=25000000
-menu.clock.200MHz=200 MHz (I3C Wire unavailable)
-menu.clock.200MHz.build.f_cpu=200000000
-menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
-
-# Upload menu
-menu.upload_method.uf2=TinyUF2 (USB drive)
-menu.upload_method.uf2.upload.tool=uf2
-menu.upload_method.uf2.upload.tool.default=uf2
-menu.upload_method.uf2.upload.protocol=
-menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
-
-# Adafruit Metro CH32V407
-menu.pnum.ADAFRUIT_METRO_CH32V407=Adafruit Metro CH32V407
-menu.pnum.ADAFRUIT_METRO_CH32V407.build.board=ADAFRUIT_METRO_CH32V407
-menu.pnum.ADAFRUIT_METRO_CH32V407.build.chip=CH32V407
-menu.pnum.ADAFRUIT_METRO_CH32V407.build.pid=0x817D
-
-# Adafruit Metro CH32V467
-menu.pnum.ADAFRUIT_METRO_CH32V467=Adafruit Metro CH32V467
-menu.pnum.ADAFRUIT_METRO_CH32V467.build.board=ADAFRUIT_METRO_CH32V467
-menu.pnum.ADAFRUIT_METRO_CH32V467.build.chip=CH32V467
-menu.pnum.ADAFRUIT_METRO_CH32V467.build.pid=0x817F"""
 
 
 def global_menus():
@@ -442,14 +401,70 @@ def make_boards_txt():
             lines = section(name, s)
             if lines:
                 blocks.append('\n'.join(lines))
-    blocks.append('\n'.join(prefixed('CH32V4x7_BOARDS', CH32V4X7_BOARDS)))
+    for name, s in uf2_board_list.items():
+        blocks += ['\n'.join(lines) for lines in uf2_boards(name, s)]
     # blocks are separated by two empty lines
     return '\n\n\n'.join(blocks) + '\n'
 
 
-def prefixed(name, text):
-    """text with name. in front of every key"""
-    return [line if line == '' or line.startswith('#') else f'{name}.{line}' for line in text.split('\n')]
+def uf2_boards(name, s):
+    mcu, uf2 = mcu_list[s['mcu']], s['uf2']
+
+    def clock_flags(mhz):
+        return f'-DF_CPU={mhz}000000 -DHSE_VALUE={s["hse"]}000000'
+
+    default_mhz = next(iter(s['clocks']))
+    settings = {
+        'build.core': 'arduino',
+        'build.series': s['series'],
+        'build.variant': f'{s["series"]}/{s["variant"]}',
+        'build.variant_h': f'variant_{s["variant"]}.h',
+        'build.mcu': s['mcu'],
+        'build.march': mcu['march'],
+        'build.mabi': mcu['mabi'],
+        'build.f_cpu': f'{default_mhz}000000',
+        'build.flags.clock': clock_flags(default_mhz),
+        'build.flags.optimize': '-Os',
+        'build.flags.debug': '-DNDEBUG',
+        'build.flags.ldflags': f'--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={uf2["offset"]:#x}',
+        'build.math_lib_gcc': '-lm',
+        'build.ch_extra_lib': mcu['ch_extra_lib'],
+        'build.IQ_math_RV32': '',
+        'build.serial_flags': '-DSERIAL_UART_INSTANCE=1',
+        'build.extra_flags': s['extra_flags'],
+        'build.vid': uf2['vid'],
+        'build.usb_flags': '-DUSBCON -DUSE_TINYUSB -DUSB_VID={build.vid} -DUSB_PID={build.pid} '
+                           '"-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"',
+        'build.flash_offset': f'{uf2["offset"]:#x}',
+        'build.uf2_family': uf2['family'],
+        'build.preferred_out_format': 'uf2',
+        'upload.maximum_size': s['flash'],
+        'upload.maximum_data_size': s['ram'],
+    }
+    blocks = [['#' * 78, f'##{name} Board', '',
+               f'{name}.name={s["board_name"]}', f'{name}.build.board={name}', f'{name}.debug.tool=',
+               ] + [f'{name}.{k}={v}' for k, v in settings.items()]]
+    # USB discovery identifies the family; choose the fitted chip in Board select
+    blocks.append([f'{name}.{k}.{i}={v}' for i, p in enumerate(s['pnums'].values())
+                   for k, v in (('vid', uf2['vid']), ('pid', p['pid']))])
+    menu = f'{name}.menu.clock'
+    blocks.append(['# Clock Select'] + [
+        line for mhz, note in s['clocks'].items() for line in (
+            f'{menu}.{mhz}MHz={mhz} MHz ({note})',
+            f'{menu}.{mhz}MHz.build.f_cpu={mhz}000000',
+            f'{menu}.{mhz}MHz.build.flags.clock={clock_flags(mhz)}')])
+    menu = f'{name}.menu.upload_method.uf2'
+    blocks.append(['# Upload menu',
+                   f'{menu}=TinyUF2 (USB drive)',
+                   f'{menu}.upload.tool=uf2',
+                   f'{menu}.upload.tool.default=uf2',
+                   f'{menu}.upload.protocol=',
+                   f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}'])
+    for pid, p in s['pnums'].items():
+        menu = f'{name}.menu.pnum.{pid}'
+        blocks.append([f'{menu}={p["label"]}', f'{menu}.build.board={pid}',
+                       f'{menu}.build.chip={p["chip"]}', f'{menu}.build.pid={p["pid"]}'])
+    return blocks
 
 
 def main():
