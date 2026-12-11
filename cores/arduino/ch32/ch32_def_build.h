@@ -17,20 +17,30 @@
      
   #elif defined(CH32V203)
     #define COM_STARTUP_FILE "startup_ch32v20x_D6.S"
-    #define CH32V20x_D6
+    #ifndef CH32V20x_D6
+      #define CH32V20x_D6
+    #endif
   #elif defined(CH32V203xB)
     #define COM_STARTUP_FILE "startup_ch32v20x_D8.S"
-    #define CH32V20x_D8
+    #ifndef CH32V20x_D8
+      #define CH32V20x_D8
+    #endif
   #elif defined(CH32V208)
       #define COM_STARTUP_FILE "startup_ch32v20x_D8W.S"
-      #define CH32V20x_D8W
+      #ifndef CH32V20x_D8W
+        #define CH32V20x_D8W
+      #endif
 
   #elif defined(CH32V30x_C) 
       #define COM_STARTUP_FILE "startup_ch32v30x_D8C.S"
-      #define CH32V30x_D8C
+      #ifndef CH32V30x_D8C
+        #define CH32V30x_D8C
+      #endif
   #elif defined(CH32V30x)
       #define COM_STARTUP_FILE "startup_ch32v30x_D8.S"
-      #define CH32V30x_D8
+      #ifndef CH32V30x_D8
+        #define CH32V30x_D8
+      #endif
 
   #elif defined(CH32V4x7)
      #define COM_STARTUP_FILE "startup_ch32v4x7.S"

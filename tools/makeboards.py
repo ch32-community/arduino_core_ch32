@@ -148,6 +148,8 @@ board_list = {
         'pnums': {
             # CH32V203R-EVT-R1 CH32V203C8T6
             'CH32V203RB': {'label': 'CH32V203RB LQFP64 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V203'},
+            # CH32V208W-R0 evaluation board
+            'CH32V208WB': {'label': 'CH32V208WBU6 QFN68 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V208'},
             'CH32V203G8': {'label': 'CH32V203G8 QSOP28', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
             'CH32V203G6': {'label': 'CH32V203G6 QFN28', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
             # CH32V203C8T6-EVT-R0 LQFP48
@@ -157,7 +159,7 @@ board_list = {
             'CH32V203G6_ADAFRUIT_QTPY': {'label': 'Adafruit QTPy CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
             'CH32V203G6_LANA_TNY': {'label': 'LANA TNY CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V203'},
         },
-        'serial': uarts(4, {1: 'not on F6', 3: 'only C8/RB', 4: 'only C8/RB'}),
+        'serial': uarts(4, {1: 'not on F6', 3: 'only C8/RB/WB', 4: 'only C8/RB/WB'}),
         'usb': ['tinyusb_usbd', 'tinyusb_usbfs'],
         'hsi': [144, 120, 96, 72, 56, 48, 0],
         'hse': [144, 120, 96, 72, 56, 48, 0],
