@@ -43,6 +43,7 @@
 // Alternate pin numbers
 #define PA1_ALT1              (PA1  | ALT1)
 #define PA2_ALT1              (PA2  | ALT1)
+#define PA2_ALT2              (PA2  | ALT2)
 #define PC4_ALT1              (PC4  | ALT1)
 
 
