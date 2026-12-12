@@ -172,25 +172,27 @@ def configure_usb_flags(cpp_defines):
     elif "PIO_FRAMEWORK_ARDUINO_USBHS" in cpp_defines:
         env.Append(CPPDEFINES=[("CFG_TUD_WCH_USBIP_USBHS", 1)])
     # in any case, add standard flags
-    # preferably use USB information from arduino.ch32-community section,
-    # but fallback to sensible values derived from other parts otherwise.
-    usb_pid = board.get("build.arduino.ch32-community.usb_pid",
-                        board.get("build.hwids", [[0, 0]])[0][1])
-    usb_vid = board.get("build.arduino.ch32-community.usb_vid",
-                        board.get("build.hwids", [[0, 0]])[0][0])
     usb_manufacturer = board.get(
         "build.arduino.ch32-community.usb_manufacturer", board.get("vendor", "WCH"))
     usb_product = board.get(
         "build.arduino.ch32-community.usb_product", board.get("name", "CH32V"))
-
     env.Append(CPPDEFINES=[
         "USBCON",
         "USE_TINYUSB",
-        ("USB_VID", usb_vid),
-        ("USB_PID", usb_pid),
         ("USB_MANUFACTURER", '\\"%s\\"' % usb_manufacturer),
         ("USB_PRODUCT", '\\"%s\\"' % usb_product),
     ])
+    # USB IDs only from the arduino.ch32-community section (board_build.arduino.
+    # ch32-community.usb_vid/usb_pid). Not from build.hwids: those identify the
+    # upload probe (WCH-Link 1A86:8010 for most boards), and a sketch using them
+    # gets the WCH-Link driver on Windows and shows up as a second probe.
+    # Without them TinyUSB uses its default IDs, as in the Arduino IDE.
+    usb_vid = board.get("build.arduino.ch32-community.usb_vid", "")
+    usb_pid = board.get("build.arduino.ch32-community.usb_pid", "")
+    if usb_vid:
+        env.Append(CPPDEFINES=[("USB_VID", usb_vid)])
+    if usb_pid:
+        env.Append(CPPDEFINES=[("USB_PID", usb_pid)])
 
 #
 # Process configuration flags

@@ -118,9 +118,9 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
         #define CH32V20x_D6     // CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8
         //#define CH32V20x_D8   // CH32V203RBT6
         //#define CH32V20x_D8W  // CH32V208
-   Currently it seems the only properly supported branch is CH32V20x_D6 and since the build.txt doesn't selects _D8, 
-   it's (incorrectly) also used for CH32V203RBT6.
-   TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
+   boards.txt now passes the class itself as build.chip (CH32V20x_D6, CH32V20x_D8
+   for the CH32V203RB, CH32V20x_D8W for the CH32V208), so ch32v20x.h and the
+   startup file agree on it.
 */
 
 #if defined(CH32V20x_D6) || defined(CH32V20x_D8) ||defined(CH32V20x_D8W)
@@ -188,8 +188,6 @@ __attribute__ ((weak)) void DMA1_Channel8_IRQHandler (void) __attribute__ ((weak
 #endif // defined(CH32V20x_D6/D8/D8W)
 #if defined(CH32V20x_D8) || defined(CH32V20x_D8W)
   // V20x D8 adds Ethernet, TIM5, and oscillator handlers. 
-  // TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
-  #warning D8-D8W handlers for Ethernet, TIM5, and oscillator are included.
 __attribute__ ((weak)) void ETH_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
 __attribute__ ((weak)) void ETHWakeUp_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
 __attribute__ ((weak)) void TIM5_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
@@ -198,8 +196,6 @@ __attribute__ ((weak)) void OSCWakeUp_IRQHandler (void) __attribute__ ((weak, al
 #endif // defined(CH32V20x_D8/D8W)
 #if defined(CH32V20x_D8W)
   // V20x D8W also adds BB_IRQHandler and LLE_IRQHandler.
-  // TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
-  #warning D8W handlers BB_IRQHandler and LLE_IRQHandler are included.
 __attribute__ ((weak)) void BB_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
 __attribute__ ((weak)) void LLE_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
 #endif // defined(CH32V20x_D8W)
