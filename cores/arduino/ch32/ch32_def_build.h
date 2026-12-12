@@ -2,8 +2,9 @@
 #define _CH32_DEF_BUILD_
 
 /* Selects the startup file and the device class macro (CH32V20x_D6/D8/D8W,
-   CH32V30x_D8/D8C) from the chip define (build.chip). Included by the startup
-   file and by ch32_def.h, so C code is built for the same class. */
+   CH32V30x_D8/D8C): a class macro from the build wins, otherwise the chip
+   define (build.chip) selects it. Included by the startup file and by
+   ch32_def.h, so C code is built for the same class. */
 
 #if !defined(COM_STARTUP_FILE)
 
@@ -19,33 +20,36 @@
   #elif defined(CH32V10x_5V)
      #define  COM_STARTUP_FILE "startup_ch32v10x_5v.S"
      
-  /* V20x: the class macro (PlatformIO passes it with -DCH32V203) wins over the chip */
-  #elif defined(CH32V208) || defined(CH32V20x_D8W)
+  /* V20x/V30x: a class macro given to the build wins over the chip. WCH's
+     ch32v20x.h and ch32v30x.h also only pick a class when none is defined,
+     so the startup file and C code use the same class */
+  #elif defined(CH32V20x_D8W)
       #define COM_STARTUP_FILE "startup_ch32v20x_D8W.S"
-      #ifndef CH32V20x_D8W
-        #define CH32V20x_D8W
-      #endif
-  #elif defined(CH32V203xB) || defined(CH32V20x_D8)
-    #define COM_STARTUP_FILE "startup_ch32v20x_D8.S"
-    #ifndef CH32V20x_D8
-      #define CH32V20x_D8
-    #endif
-  #elif defined(CH32V203) || defined(CH32V20x_D6)
-    #define COM_STARTUP_FILE "startup_ch32v20x_D6.S"
-    #ifndef CH32V20x_D6
-      #define CH32V20x_D6
-    #endif
-
-  #elif defined(CH32V30x_C) 
+  #elif defined(CH32V20x_D8)
+      #define COM_STARTUP_FILE "startup_ch32v20x_D8.S"
+  #elif defined(CH32V20x_D6)
+      #define COM_STARTUP_FILE "startup_ch32v20x_D6.S"
+  #elif defined(CH32V30x_D8C)
       #define COM_STARTUP_FILE "startup_ch32v30x_D8C.S"
-      #ifndef CH32V30x_D8C
-        #define CH32V30x_D8C
-      #endif
+  #elif defined(CH32V30x_D8)
+      #define COM_STARTUP_FILE "startup_ch32v30x_D8.S"
+
+  /* without a class macro, the chip define (build.chip) selects it */
+  #elif defined(CH32V208)
+      #define COM_STARTUP_FILE "startup_ch32v20x_D8W.S"
+      #define CH32V20x_D8W
+  #elif defined(CH32V203xB)
+      #define COM_STARTUP_FILE "startup_ch32v20x_D8.S"
+      #define CH32V20x_D8
+  #elif defined(CH32V203)
+      #define COM_STARTUP_FILE "startup_ch32v20x_D6.S"
+      #define CH32V20x_D6
+  #elif defined(CH32V30x_C)
+      #define COM_STARTUP_FILE "startup_ch32v30x_D8C.S"
+      #define CH32V30x_D8C
   #elif defined(CH32V30x)
       #define COM_STARTUP_FILE "startup_ch32v30x_D8.S"
-      #ifndef CH32V30x_D8
-        #define CH32V30x_D8
-      #endif
+      #define CH32V30x_D8
 
   #elif defined(CH32V4x7)
      #define COM_STARTUP_FILE "startup_ch32v4x7.S"
