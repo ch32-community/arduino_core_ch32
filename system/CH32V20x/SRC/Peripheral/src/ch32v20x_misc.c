@@ -118,8 +118,9 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
         #define CH32V20x_D6     // CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8
         //#define CH32V20x_D8   // CH32V203RBT6
         //#define CH32V20x_D8W  // CH32V208
-   ch32v20x.h now also picks the class macro from build.chip, so C code gets
-   CH32V20x_D8 for CH32V203xB (CH32V203RBT6) and CH32V20x_D8W for CH32V208 as well.
+   boards.txt now passes the class itself as build.chip (CH32V20x_D6, CH32V20x_D8
+   for the CH32V203RB, CH32V20x_D8W for the CH32V208), so ch32v20x.h and the
+   startup file agree on it.
 */
 
 #if defined(CH32V20x_D6) || defined(CH32V20x_D8) ||defined(CH32V20x_D8W)
