@@ -30,7 +30,7 @@ WARNING = "\033[33mwarnings\033[0m "
 build_format = '| {:35} | {:9} | {:6} |'
 build_separator = '-' * 59
 
-# ci-arduino naming, local checkout fqbn, [family name]
+# ci-arduino naming, local checkout fqbn, [family name, [build properties]]
 all_boards = [
     ['CH32V00x' , 'local:ch32v:CH32V00x_EVT' ],
     ['CH32VM00X-CH32V002F4', 'local:ch32v:CH32VM00X_EVT:pnum=CH32V002F4', 'CH32VM00X'],
@@ -41,7 +41,11 @@ all_boards = [
     ['CH32V20x-CH32V203C8', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203C8', 'CH32V20x'],  # D6
     ['CH32V20x-CH32V203RB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203RB', 'CH32V20x'],  # D8
     ['CH32V20x-CH32V208WB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V208WB', 'CH32V20x'],  # D8W
-    ['CH32V30x' , 'local:ch32v:CH32V30x_EVT' ],
+    # One build per CH32V30x device class. No board builds as D8 (V303/V305),
+    # so the V307 is also built with build.chip=CH32V30x, which selects D8.
+    ['CH32V30x-CH32V307VCT6', 'local:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6', 'CH32V30x'],  # D8C
+    ['CH32V30x-CH32V307VCT6-D8', 'local:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6', 'CH32V30x',
+     {'build.chip': 'CH32V30x'}],  # D8
     ['CH32V4x7-ADAFRUIT_METRO_CH32V407', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V407', 'CH32V4x7'],
     ['CH32V4x7-ADAFRUIT_METRO_CH32V467', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V467', 'CH32V4x7'],
     ['CH32X035' , 'local:ch32v:CH32X035_EVT' ],
@@ -202,7 +206,9 @@ def build_sketch(variant, sketch, local_build, build_properties=None, display_na
         build_env = os.environ.copy()
         build_env['ARDUINO_DIRECTORIES_USER'] = local_build['sketchbook']
         property_options = []
-        for key, value in (build_properties or {}).items():
+        # A board entry may carry its own build properties (e.g. a device class).
+        variant_properties = variant[3] if len(variant) > 3 else {}
+        for key, value in {**variant_properties, **(build_properties or {})}.items():
             property_options.extend(['--build-property', f'{key}={value}'])
         # The bundled ctags can choose the same temporary filename in parallel
         # processes. Isolate tool temporary files as well as build directories.

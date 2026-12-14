@@ -83,12 +83,21 @@
       "skip_keys": ["CH32V20x", "CH32V20x-CH32V208WB"]
     },
     {
-      "name": "ch32v30x",
-      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:dbg=enable_sym",
-      "build_dir": "build/CH32V30x",
+      "name": "ch32v30x-v307vct6",
+      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6,dbg=enable_sym",
+      "build_dir": "build/CH32V30x_V307VCT6",
       "ld": "system/CH32V30x/SRC/Ld/Link.ld",
       "linker_vars": "__FLASH_SIZE=262144 __RAM_SIZE=65536",
-      "skip_keys": ["CH32V30x"]
+      "skip_keys": ["CH32V30x", "CH32V30x-CH32V307VCT6"]
+    },
+    {
+      "name": "ch32v30x-v307vct6-d8",
+      "fqbn": "ch32-community:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6,dbg=enable_sym",
+      "build_properties": {"build.chip": "CH32V30x"},
+      "build_dir": "build/CH32V30x_V307VCT6_D8",
+      "ld": "system/CH32V30x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=262144 __RAM_SIZE=65536",
+      "skip_keys": ["CH32V30x", "CH32V30x-CH32V307VCT6-D8"]
     },
     {
       "name": "ch32v4x7-metro-v407",
