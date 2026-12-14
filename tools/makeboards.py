@@ -77,11 +77,12 @@ board_list = {
     'CH32V00x_EVT': {
         'series': 'CH32V00x',
         'board_name': 'CH32V003',
+        'chip_id_addr': '0x1FFFF7C4',
         'pnums': {
             # EVT board
-            'CH32V003F4': {'label': 'CH32V003F4 TSSOP20 EVT', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A', 'spi': True},
-            'CH32V003A4': {'label': 'CH32V003A4 SOP16', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A'},
-            'CH32V003J4': {'label': 'CH32V003J4 SOP8', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A'},
+            'CH32V003F4': {'label': 'CH32V003F4 TSSOP20 EVT', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A', 'spi': True, 'chip_ids': '0x00300500 0x00310500'},
+            'CH32V003A4': {'label': 'CH32V003A4 SOP16', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A', 'chip_ids': '0x00320500'},
+            'CH32V003J4': {'label': 'CH32V003J4 SOP8', 'flash': 16384, 'ram': 2048, 'mcu': 'QingKe-V2A', 'chip_ids': '0x00330500'},
         },
         'serial': uart1_pinmaps(('serial1', 'Serial1 (TX/RX=PD5/PD6)', -1),
                                 ('serial1_2', 'Serial1_2 (TX/RX=PD6/PD5)', 2),
@@ -95,16 +96,16 @@ board_list = {
         'series': 'CH32VM00X',
         'board_name': 'CH32V00x/M00x',
         'pnums': {
-            'CH32V002F4': {'label': 'CH32V002F4 TSSOP20/QFN20', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld', 'spi': True},
+            'CH32V002F4': {'label': 'CH32V002F4 TSSOP20/QFN20', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld', 'spi': True, 'chip_ids': '0x00200600 0x00210600'},
             # cannot have SPI enabled with I2C and UART, so board default is SPI disabled
-            'CH32V002A4': {'label': 'CH32V002A4 SOP16', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld'},
-            'CH32V002D4': {'label': 'CH32V002D4 QFN12', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld'},
-            'CH32V002J4': {'label': 'CH32V002J4 SOP8', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld'},
+            'CH32V002A4': {'label': 'CH32V002A4 SOP16', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld', 'chip_ids': '0x00220600'},
+            'CH32V002D4': {'label': 'CH32V002D4 QFN12', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld', 'chip_ids': '0x00230600'},
+            'CH32V002J4': {'label': 'CH32V002J4 SOP8', 'flash': 16384, 'ram': 4096, 'mcu': 'QingKe-V2C', 'ldscript': 'LinkV002.ld', 'chip_ids': '0x00240600'},
             # EVT board
-            'CH32V006K8': {'label': 'CH32V006K8 QFN32 EVT', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True},
-            'CH32V006F8': {'label': 'CH32V006F8 TSSOP20/QFN20', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True},
-            'CH32V006E8': {'label': 'CH32V006E8 QSOP24', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True},
-            'CH32M007E8': {'label': 'CH32M007E8 QSOP24', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True, 'node': 'NODE_V007E8'},
+            'CH32V006K8': {'label': 'CH32V006K8 QFN32 EVT', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True, 'chip_ids': '0x00600600'},
+            'CH32V006F8': {'label': 'CH32V006F8 TSSOP20/QFN20', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True, 'chip_ids': '0x00630600 0x00620600'},
+            'CH32V006E8': {'label': 'CH32V006E8 QSOP24', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True, 'chip_ids': '0x00610600'},
+            'CH32M007E8': {'label': 'CH32M007E8 QSOP24', 'flash': 63488, 'ram': 8192, 'mcu': 'QingKe-V2C', 'ldscript': 'Link.ld', 'spi': True, 'node': 'NODE_V007E8', 'chip_ids': '0x00730800 0x00740800'},
         },
         # USART1 pinmaps TX/RX: 0=PD5/PD6 _1=PD6/PD5 _2=PD0/PD1 _3=PC0/PC1 _4=PD1/PB3 _5=PB3/PD1 _6=PC5/PC6,
         # _7=PB5/PB6, _8=PA0/PA1 _9=PA0/PC4. V002/V004: no port B => 0/1/2/3/8/9
@@ -123,8 +124,8 @@ board_list = {
         'board_name': 'CH32X035/X033',
         'pnums': {
             # EVT board
-            'CH32X035G8U': {'label': 'CH32X035G8U QFN28 EVT', 'flash': 63488, 'ram': 20480, 'mcu': 'QingKe-V4C'},
-            'CH32X033F8P': {'label': 'CH32X033F8P TSSOP20', 'flash': 63488, 'ram': 20480, 'mcu': 'QingKe-V4C'},
+            'CH32X035G8U': {'label': 'CH32X035G8U QFN28 EVT', 'flash': 63488, 'ram': 20480, 'mcu': 'QingKe-V4C', 'chip_ids': '0x03560600'},
+            'CH32X033F8P': {'label': 'CH32X033F8P TSSOP20', 'flash': 63488, 'ram': 20480, 'mcu': 'QingKe-V4C', 'chip_ids': '0x035A0600'},
         },
         'serial': uarts(4, {3: 'X035 only'}),
         'usb': ['usbcdc'],
@@ -134,9 +135,10 @@ board_list = {
     'CH32V10x_EVT': {
         'series': 'CH32V10x',
         'board_name': 'CH32V10x',
+        'chip_id_mask': '0xFFFFFFFF',
         'pnums': {
             # EVT board
-            'CH32V103R8T6': {'label': 'CH32V103R8T6 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V3A', 'chip': 'CH32V10x_3V3'},
+            'CH32V103R8T6': {'label': 'CH32V103R8T6 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V3A', 'chip': 'CH32V10x_3V3', 'chip_ids': '0x2500410F'},
         },
         'serial': uarts(3),
         'hsi': [72, 56, 48, 8],
@@ -147,17 +149,17 @@ board_list = {
         'board_name': 'CH32V20x',
         'pnums': {
             # CH32V203R-EVT-R1 CH32V203C8T6
-            'CH32V203RB': {'label': 'CH32V203RB LQFP64 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8'},
+            'CH32V203RB': {'label': 'CH32V203RB LQFP64 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8', 'chip_ids': '0x20340500'},
             # CH32V208W-R0 evaluation board
             'CH32V208WB': {'label': 'CH32V208WBU6 QFN68 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8W'},
-            'CH32V203G8': {'label': 'CH32V203G8 QSOP28', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
-            'CH32V203G6': {'label': 'CH32V203G6 QFN28', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
+            'CH32V203G8': {'label': 'CH32V203G8 QSOP28', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x203B0500'},
+            'CH32V203G6': {'label': 'CH32V203G6 QFN28', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x20360500'},
             # CH32V203C8T6-EVT-R0 LQFP48
             # TODO: Not supported yet: the only known other V203 EVT Board CH32V203F6P6-EVT-R0 TSSOP20.
-            'CH32V203C8': {'label': 'CH32V203C8 LQFP/QFN48 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
-            'CH32V203C6': {'label': 'CH32V203C6 LQFP48', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
-            'CH32V203G6_ADAFRUIT_QTPY': {'label': 'Adafruit QTPy CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
-            'CH32V203G6_LANA_TNY': {'label': 'LANA TNY CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
+            'CH32V203C8': {'label': 'CH32V203C8 LQFP/QFN48 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x20300500 0x20310500'},
+            'CH32V203C6': {'label': 'CH32V203C6 LQFP48', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x20330500'},
+            'CH32V203G6_ADAFRUIT_QTPY': {'label': 'Adafruit QTPy CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x20360500'},
+            'CH32V203G6_LANA_TNY': {'label': 'LANA TNY CH32V203G6', 'flash': 229376, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6', 'chip_ids': '0x20360500'},
         },
         'serial': uarts(4, {1: 'not on F6', 3: 'only C8/RB/WB', 4: 'only C8/RB/WB'}),
         'usb': ['tinyusb_usbd', 'tinyusb_usbfs'],
@@ -170,7 +172,7 @@ board_list = {
         'board_name': 'CH32V30x',
         'pnums': {
             # EVT board
-            'CH32V307VCT6': {'label': 'CH32V307VCT6 EVT', 'flash': 262144, 'ram': 65536, 'mcu': 'QingKe-V4F', 'chip': 'CH32V30x_C'},
+            'CH32V307VCT6': {'label': 'CH32V307VCT6 EVT', 'flash': 262144, 'ram': 65536, 'mcu': 'QingKe-V4F', 'chip': 'CH32V30x_C', 'chip_ids': '0x30700500'},
         },
         'serial': uarts(8, {6: 'V303/V307', 7: 'V303/V307', 8: 'V303/V307'}),
         'usb': ['tinyusb_usbhs', 'tinyusb_usbfs'],
@@ -183,7 +185,7 @@ board_list = {
         'board_name': 'CH32L10x',
         'pnums': {
             # EVT board
-            'CH32L103C8T6': {'label': 'CH32L103C8T6 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4C', 'chip': 'CH32L10x'},
+            'CH32L103C8T6': {'label': 'CH32L103C8T6 EVT', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4C', 'chip': 'CH32L10x', 'chip_ids': '0x10310700'},
         },
         'serial': uarts(4),
         'hsi': [96, 72, 56, 48, 0, 'HSI_LP'],
@@ -242,7 +244,9 @@ def header(name, s):
             f'{name}.upload.maximum_size=0',
             f'{name}.upload.maximum_data_size=0',
             f'{name}.build.variant_h=variant_{{build.board}}.h',
-            f'{name}.debug.tool=gdb-WCH_LinkE']
+            f'{name}.debug.tool=gdb-WCH_LinkE'] + [
+        # Chip ID check before WCH-LinkE uploads; platform.txt has the defaults.
+        f'{name}.upload.{key}={s[key]}' for key in ('chip_id_addr', 'chip_id_mask') if key in s]
 
 
 def pnum(name, s):
@@ -259,6 +263,8 @@ def pnum(name, s):
             f'{menu}.build.board={pid}',
             f'{menu}.build.series={s["series"]}',
             f'{menu}.build.variant={s["series"]}/{pid}',
+            # Chip IDs the WCH-LinkE upload accepts; without any, the upload is refused.
+            *([f'{menu}.upload.chip_ids={p["chip_ids"]}'] if 'chip_ids' in p else []),
             f'{menu}.build.chip={p.get("chip", pid)}',
             f'{menu}.build.march={mcu["march"]}',
             f'{menu}.build.mabi={mcu["mabi"]}',
@@ -432,6 +438,7 @@ def jaywalk_board():
         'build.board': variant, 'build.variant': f'CH32V20x/{variant}',
         'build.variant_h': f'variant_{variant}.h',
         'build.mcu': 'QingKe-V4B', 'build.march': mcu['march'], 'build.mabi': mcu['mabi'],
+        'upload.chip_ids': '0x20360500',  # CH32V203G6, as the other V203G6 boards
         'build.ch_extra_lib': mcu['ch_extra_lib'], 'build.math_lib_gcc': '-lm', 'build.IQ_math_RV32': '',
         'build.f_cpu': 96000000, 'build.flags.clock': '-DSYSCLK_FREQ_96MHz_HSI=96000000 -DF_CPU=96000000',
         'build.usb_flags': usb_list['tinyusb_usbd']['usb_flags'],
