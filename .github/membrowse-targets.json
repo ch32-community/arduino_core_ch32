@@ -59,12 +59,28 @@
       "skip_keys": ["CH32V10x"]
     },
     {
-      "name": "ch32v20x",
-      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:dbg=enable_sym",
-      "build_dir": "build/CH32V20x",
+      "name": "ch32v20x-v203c8",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V203C8,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V203C8",
+      "ld": "system/CH32V20x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=65536 __RAM_SIZE=20480",
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V203C8"]
+    },
+    {
+      "name": "ch32v20x-v203rb",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V203RB,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V203RB",
       "ld": "system/CH32V20x/SRC/Ld/Link.ld",
       "linker_vars": "__FLASH_SIZE=131072 __RAM_SIZE=65536",
-      "skip_keys": ["CH32V20x"]
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V203RB"]
+    },
+    {
+      "name": "ch32v20x-v208wb",
+      "fqbn": "ch32-community:ch32v:CH32V20x_EVT:pnum=CH32V208WB,dbg=enable_sym",
+      "build_dir": "build/CH32V20x_V208WB",
+      "ld": "system/CH32V20x/SRC/Ld/Link.ld",
+      "linker_vars": "__FLASH_SIZE=131072 __RAM_SIZE=65536",
+      "skip_keys": ["CH32V20x", "CH32V20x-CH32V208WB"]
     },
     {
       "name": "ch32v30x",

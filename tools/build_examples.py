@@ -37,7 +37,10 @@ all_boards = [
     ['CH32VM00X-CH32V006K8', 'local:ch32v:CH32VM00X_EVT:pnum=CH32V006K8', 'CH32VM00X'],
     ['CH32L10x' , 'local:ch32v:CH32L10x_EVT' ],
     ['CH32V10x' , 'local:ch32v:CH32V10x_EVT' ],
-    ['CH32V20x' , 'local:ch32v:CH32V20x_EVT' ],
+    # One board per CH32V20x device class (startup file, IRQ numbers, clocks)
+    ['CH32V20x-CH32V203C8', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203C8', 'CH32V20x'],  # D6
+    ['CH32V20x-CH32V203RB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203RB', 'CH32V20x'],  # D8
+    ['CH32V20x-CH32V208WB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V208WB', 'CH32V20x'],  # D8W
     ['CH32V30x' , 'local:ch32v:CH32V30x_EVT' ],
     ['CH32V4x7-ADAFRUIT_METRO_CH32V407', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V407', 'CH32V4x7'],
     ['CH32V4x7-ADAFRUIT_METRO_CH32V467', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V467', 'CH32V4x7'],
