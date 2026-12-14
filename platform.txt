@@ -56,9 +56,9 @@ compiler.extra_flags=-march={build.march} -mabi={build.mabi} -msmall-data-limit=
 
 compiler.S.flags={compiler.extra_flags} -x assembler-with-cpp {build.flags.clock} "-I{build.system.path}/{build.series}/SRC/Startup/" "-I{build.core.path}/ch32/"
 
-compiler.c.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {compiler.warning_flags} -std=gnu99 -MMD {compiler.ch.extra_include}
+compiler.c.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {build.flags.compatibility} {compiler.warning_flags} -std=gnu99 -MMD {compiler.ch.extra_include}
 
-compiler.cpp.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {compiler.warning_flags} -std={compiler.cpp.std}  -fno-threadsafe-statics  -fno-rtti -fno-exceptions -fno-use-cxa-atexit -MMD {compiler.ch.extra_include} -fpermissive -DCH32_LIB_DISCOVERY_PHASE={build.library_discovery_phase}
+compiler.cpp.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {build.flags.compatibility} {compiler.warning_flags} -std={compiler.cpp.std}  -fno-threadsafe-statics  -fno-rtti -fno-exceptions -fno-use-cxa-atexit -MMD {compiler.ch.extra_include} -fpermissive -DCH32_LIB_DISCOVERY_PHASE={build.library_discovery_phase}
 build.library_discovery_phase=0
 
 compiler.ar.flags=rcs
@@ -128,6 +128,8 @@ build.flags.fp=
 build.flags.clock=
 build.flags.optimize=
 build.flags.debug=
+# Set by Tools > Hardware compatibility. -DENSURE_COMPATIBILITY makes hardware libraries use the WCH SPL instead of direct register access; see README.md.
+build.flags.compatibility=
 build.flags.ldspecs=
 build.flash_offset=0
 

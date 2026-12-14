@@ -115,6 +115,9 @@ class HardwareTimer {
     HardwareTimer(TIM_TypeDef *instance);
     ~HardwareTimer();  // destructor
 
+    // Internal PWM cleanup; keeps heap deletion out of digital-only sketches.
+    static void deleteInstance(HardwareTimer *timer);
+
     void setup(TIM_TypeDef *instance); // Setup, only needed if no instance was passed to the constructor
 
     void pause(void);  // Pause counter and all output channels
@@ -183,9 +186,18 @@ class HardwareTimer {
     void TIM_IC_ConfigChannel_Static(TIM_TypeDef *htim, TIM_ICInitTypeDef *sConfig, uint32_t Channel);
 
   private:
-     TimerModes_t  _ChannelMode[TIMER_CHANNELS];
+    static void (*_deleteCallback)(HardwareTimer *timer);
+    TimerModes_t  _ChannelMode[TIMER_CHANNELS];
     timerObj_t _timerObj;
     callback_function_t callbacks[1 + TIMER_CHANNELS]; //Callbacks: 0 for update, 1-4 for channels. (channel5/channel6, if any, doesn't have interrupt)
+
+    uint32_t ticksToMicroseconds(uint32_t ticks, uint32_t prescaler);
+
+#ifndef ENSURE_COMPATIBILITY
+    void TIM_OC_Init(TIM_TypeDef *TIMx, const TIM_OCInitTypeDef *sConfig, uint32_t Channel) const;
+    void TIM_TI_Config(TIM_TypeDef *TIMx, const TIM_ICInitTypeDef *sConfig, uint32_t Channel) const;
+    void TIM_SetICPrescaler(TIM_TypeDef *TIMx, uint16_t TIM_ICPSC, uint32_t Channel) const;
+#endif
 };
 
 extern timerObj_t *HardwareTimer_Handle[TIMER_NUM];

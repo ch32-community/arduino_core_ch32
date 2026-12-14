@@ -189,16 +189,9 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
         handle->Instance                 = obj->i2c;
         handle->Init.I2C_ClockSpeed      = i2c_getTiming(obj, timing);
         handle->Init.I2C_Mode            = I2C_Mode_I2C;
-        /* Standard mode (sm) is up to 100kHz, then it's Fast mode (fm)     */
-        /* In fast mode duty cyble bit must be set in CCR register          */
-        if (timing > 100000) 
-        {
-          handle->Init.I2C_DutyCycle     = I2C_DutyCycle_16_9;
-        } 
-        else 
-        {
-          handle->Init.I2C_DutyCycle     = I2C_DutyCycle_2;
-        }
+        /* Fast mode uses PCLK1 / (3 * CCR) at 2:1, giving an exact
+           400 kHz divider at 48 MHz. Standard mode ignores this field. */
+        handle->Init.I2C_DutyCycle       = I2C_DutyCycle_2;
         handle->Init.I2C_OwnAddress1     = ownAddress;
         handle->Init.I2C_Ack             = I2C_Ack_Enable;
         handle->Init.I2C_AcknowledgedAddress = addressingMode;
@@ -258,16 +251,6 @@ void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 
 
   obj->handle.Init.I2C_ClockSpeed = f;
-  /* Standard mode (sm) is up to 100kHz, then it's Fast mode (fm)     */
-  /* In fast mode duty cyble bit must be set in CCR register          */
-  if (frequency > 100000) 
-  {
-    obj->handle.Init.I2C_DutyCycle       = I2C_DutyCycle_16_9;
-  }
-  else 
-  {
-    obj->handle.Init.I2C_DutyCycle       = I2C_DutyCycle_2;
-  }
   I2C_Init(obj->i2c, &(obj->handle.Init));
   I2C_Cmd(obj->i2c, ENABLE);
 

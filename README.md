@@ -48,6 +48,22 @@ The original core was published by WCH ([openwch/arduino_core_ch32](https://gith
 
 Linux and macOS need a one-time extra step. See [Platform setup](#-platform-setup).
 
+### Beta: latest `main`
+
+To try changes before they're released, add this URL as well:
+
+```
+https://raw.githubusercontent.com/ch32-community/board_manager_files/refs/heads/temp-dev/package_ch32-community_dev_index.json
+```
+
+Then install **CH32 Community Core (BETA)** from the Boards Manager. It installs alongside the regular core. A new build is published automatically each time a pull request is merged into `main`, versioned `YYMMDD-dev-build.PR.N` (for example `261215-dev-build.PR.214` is the build from merging pull request #214). The builds from the last 10 merges stay available, so you can go back if one breaks something. These builds aren't tested on hardware, so use the regular core for anything important.
+
+**Adafruit Jaywalk (CH32V203G6)** uses the 96 MHz internal clock and USB device
+peripheral. Select **Adafruit Jaywalk**, double-click RESET to mount **DAPBOOT**,
+then select that drive and upload with **TinyUF2 (USB drive)**. This leaves
+the first 24 KiB of flash for the bootloader. **WCH-ISP** and **WCH-SWD** build
+a factory image starting at address zero and can overwrite the bootloader.
+
 ### Quick test
 
 ```cpp
@@ -85,6 +101,26 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 | \[empty\] | Unknown |
 
 Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_core_ch32/issues/new) or send a pull request. New variants are very welcome.
+
+## ⚙️ Board options
+
+### Hardware compatibility
+
+**Tools > Hardware compatibility** chooses how the `HardwareTimer` library talks to the timer hardware.
+
+| Setting | What it does |
+| :-- | :-- |
+| **Disabled (default)** | Uses smaller, faster code that writes the timer registers directly. It relies on the register layout of the supported CH32 chips. |
+| **Enabled** | Defines `ENSURE_COMPATIBILITY` and uses WCH's standard peripheral library functions (`TIM_ICInit`, `TIM_OCxPreloadConfig`, and so on). Expect a few hundred bytes more flash. |
+
+Leave it on **Disabled** unless you run into one of these:
+
+- Timer features (PWM, input capture, frequency measurement) behave differently than expected, and you want to rule out the direct-register code.
+- You are porting the core to a new chip whose timer registers differ from the supported ones. A build stopping with a `static_assert` error that mentions `ENSURE_COMPATIBILITY` means the direct-register code doesn't match that chip.
+
+Both settings use the same `HardwareTimer` API, so your sketch doesn't change.
+
+With Arduino CLI, add the option to the FQBN, for example `--fqbn ch32-community:ch32v:CH32V20x_EVT:compatibility=enabled`. With other build systems, add `-DENSURE_COMPATIBILITY` to the compiler flags.
 
 ## 🖥️ Platform setup
 

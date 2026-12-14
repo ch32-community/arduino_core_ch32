@@ -7,9 +7,70 @@ on:
       - main
   pull_request:
 
+# A newer push to the same PR supersedes a run still in progress. Runs on main
+# are never cancelled, so every commit there keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CH32_INDEX_URL: https://github.com/ch32-community/board_manager_files/raw/main/package_ch32-community_index.json
+  # Installed tools and indexes, without the downloaded archives in staging.
+  TOOLCHAIN_PATHS: |
+    ~/.arduino15
+    !~/.arduino15/staging
+
 jobs:
-  build:
+  # Lists the build jobs and makes sure the toolchain cache exists, so the
+  # build jobs only restore it instead of racing to save the same cache.
+  matrix:
     runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.list.outputs.jobs }}
+      toolchain-key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Checkout Custom Core
+        uses: actions/checkout@v7
+
+      # The job list comes from all_boards in build_examples.py, so a board
+      # added there is built here without editing this file.
+      - name: List build jobs
+        id: list
+        run: echo "jobs=$(python3 tools/build_examples.py --list)" >> "$GITHUB_OUTPUT"
+
+      # The key follows the board-manager index: a new platform or toolchain
+      # release changes the index and so starts a new cache.
+      - name: Compute toolchain cache key
+        id: key
+        run: |
+          curl -fsSL "$CH32_INDEX_URL" -o "$RUNNER_TEMP/ch32_index.json"
+          echo "key=ch32-toolchain-${{ runner.os }}-$(sha256sum "$RUNNER_TEMP/ch32_index.json" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Check toolchain cache
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.TOOLCHAIN_PATHS }}
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Setup Arduino CLI
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: arduino/setup-arduino-cli@v2
+
+      # On a miss, the cache step above saves this install when the job ends.
+      - name: Install CH32 compiler tools and dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: arduino-cli core install ch32-community:ch32v --additional-urls "$CH32_INDEX_URL"
+
+  build:
+    needs: matrix
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # Report every board, not just the first failure.
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.jobs) }}
     env:
       CH32_WARNINGS_AS_ERRORS: "1"
     steps:
@@ -22,44 +83,44 @@ jobs:
       - name: Setup Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
+      - name: Restore toolchain
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOLCHAIN_PATHS }}
+          key: ${{ needs.matrix.outputs.toolchain-key }}
+
       # Build_examples.py selects the checkout as a local platform.
       # The installed package only supplies compiler tools and dependencies.
+      # With the cache restored this finds everything installed already; if
+      # the restore failed it installs as usual.
       - name: Install CH32 compiler tools and dependencies
-        run: |
-          arduino-cli core install ch32-community:ch32v --additional-urls https://github.com/ch32-community/board_manager_files/raw/main/package_ch32-community_index.json
+        run: arduino-cli core install ch32-community:ch32v --additional-urls "$CH32_INDEX_URL"
 
-      - name: CH32L10x - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32L10x
+      - name: Compile Sketches
+        run: python3 ./arduino_core_ch32/tools/build_examples.py "${{ matrix.target }}" --shard "${{ matrix.shard }}"
 
-      - name: CH32V00x - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32V00x
+  # Needs the installed compiler, so it runs alongside the builds.
+  jaywalk-layout:
+    needs: matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Custom Core
+        uses: actions/checkout@v7
+        with:
+          path: arduino_core_ch32
+          submodules: recursive
 
-      - name: CH32V10x - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32V10x
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
 
-      - name: CH32V20x - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32V20x
+      - name: Restore toolchain
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOLCHAIN_PATHS }}
+          key: ${{ needs.matrix.outputs.toolchain-key }}
 
-      - name: CH32V30x - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32V30x
+      - name: Install CH32 compiler tools and dependencies
+        run: arduino-cli core install ch32-community:ch32v --additional-urls "$CH32_INDEX_URL"
 
-      - name: CH32V4x7 - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32V4x7
-
-      - name: CH32VM00X - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32VM00X
-
-      - name: CH32X035 - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py CH32X035
-
-      - name: Miscellaneous - Compile Sketches
-        if: '!cancelled()'
-        run: python3 ./arduino_core_ch32/tools/build_examples.py Miscellaneous
+      - name: Check Jaywalk upload layouts
+        run: python3 ./arduino_core_ch32/tools/test_jaywalk_layout.py
