@@ -1,1 +1,5 @@
+# Exclude ci from release archives.
 ci/** export-ignore
+
+# Store all text files with LF line endings in the repository.
+* text=auto

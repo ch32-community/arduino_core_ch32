@@ -81,10 +81,16 @@ def generate_targets(config: dict) -> list[dict]:
                 continue
 
             build_dir = f"{mcu['build_dir']}/{sketch}"
+            # Optional per-MCU build properties, e.g. a device class that no
+            # board in boards.txt selects ({"build.chip": "CH32V30x"}).
+            property_options = ''.join(
+                f'--build-property {shlex.quote(f"{key}={value}")} '
+                for key, value in mcu.get("build_properties", {}).items()
+            )
             build_cmd = (
                 CORE_INSTALL_CMD + ' && '
                 f'arduino-cli compile --fqbn {mcu["fqbn"]} '
-                f'{UF2_PYTHON_OPTION} '
+                f'{UF2_PYTHON_OPTION} {property_options}'
                 f'--build-path "$PWD/{build_dir}" {compile_path}'
             )
             targets.append(

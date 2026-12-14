@@ -10,16 +10,15 @@ menu.virtio=Virtual serial support
 
 menu.opt=Optimize
 menu.dbg=Debug symbols and core logs
+menu.compatibility=Hardware compatibility
 menu.rtlib=C Runtime Library
 menu.upload_method=Upload method
 
-#menu.Yperi=Peripherals
 menu.YperiADC=ADC Module
 menu.YperiUART=UART Module
 menu.YperiSPI=SPI Module
 menu.YperiI2C=I2C Module
 menu.YperiTimer=Hardware Timer
-
 
 
 ##############################################################################
@@ -34,7 +33,6 @@ CH32V00x_EVT.build.variant_h=variant_{build.board}.h
 CH32V00x_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32V003F4 EVT Board
 CH32V00x_EVT.menu.pnum.CH32V003F4=CH32V003F4 TSSOP20 EVT
 CH32V00x_EVT.menu.pnum.CH32V003F4.node=NODE_V003F4
 CH32V00x_EVT.menu.pnum.CH32V003F4.upload.maximum_size=16384
@@ -84,6 +82,52 @@ CH32V00x_EVT.menu.pnum.CH32V003J4.build.ch_extra_lib=-lprintf
 CH32V00x_EVT.menu.pnum.CH32V003J4.build.spi_default=
 
 
+# Serial port selection
+CH32V00x_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH32V00x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH32V00x_EVT.menu.xserial.serial1=Serial=Serial1 (TX/RX=PD5/PD6)
+CH32V00x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1
+CH32V00x_EVT.menu.xserial.serial1_2=Serial=Serial1_2 (TX/RX=PD6/PD5)
+CH32V00x_EVT.menu.xserial.serial1_2.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=2
+CH32V00x_EVT.menu.xserial.serial1_3=Serial=Serial1_3 (TX/RX=PC0/PC1)
+CH32V00x_EVT.menu.xserial.serial1_3.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=3
+CH32V00x_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH32V00x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
+
+
+# Peripherals Options
+CH32V00x_EVT.build.periIDE=-DIDE_MENU_PERIPHERALS
+
+CH32V00x_EVT.menu.YperiADC.enable=enabled (default)
+CH32V00x_EVT.menu.YperiADC.enable.build.periADC=-DADC_MODULE_ENABLED
+CH32V00x_EVT.menu.YperiADC.disable=disabled
+CH32V00x_EVT.menu.YperiADC.disable.build.periADC=
+
+CH32V00x_EVT.menu.YperiUART.enable=enabled (default)
+CH32V00x_EVT.menu.YperiUART.enable.build.periUART=-DUART_MODULE_ENABLED
+CH32V00x_EVT.menu.YperiUART.disable=disabled
+CH32V00x_EVT.menu.YperiUART.disable.build.periUART=
+
+CH32V00x_EVT.menu.YperiSPI.auto=Board default
+CH32V00x_EVT.menu.YperiSPI.auto.build.periSPI={build.spi_default}
+CH32V00x_EVT.menu.YperiSPI.enable=enabled (F4 only)
+CH32V00x_EVT.menu.YperiSPI.enable.build.periSPI=-DSPI_MODULE_ENABLED
+CH32V00x_EVT.menu.YperiSPI.disable=disabled
+CH32V00x_EVT.menu.YperiSPI.disable.build.periSPI=
+
+CH32V00x_EVT.menu.YperiI2C.enable=enabled (default)
+CH32V00x_EVT.menu.YperiI2C.enable.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=1
+CH32V00x_EVT.menu.YperiI2C.disableslave=I2C slave disabled
+CH32V00x_EVT.menu.YperiI2C.disableslave.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=0
+CH32V00x_EVT.menu.YperiI2C.disable=I2C disabled
+CH32V00x_EVT.menu.YperiI2C.disable.build.periI2C=
+
+CH32V00x_EVT.menu.YperiTimer.enable=enabled (default)
+CH32V00x_EVT.menu.YperiTimer.enable.build.periTimer=-DTIM_MODULE_ENABLED
+CH32V00x_EVT.menu.YperiTimer.disable=disabled
+CH32V00x_EVT.menu.YperiTimer.disable.build.periTimer=
+
+
 # Upload menu
 CH32V00x_EVT.menu.upload_method.swdMethod=WCH-SWD
 CH32V00x_EVT.menu.upload_method.swdMethod.upload.protocol=
@@ -102,6 +146,10 @@ CH32V00x_EVT.menu.clock.24MHz_HSI=24MHz Internal
 CH32V00x_EVT.menu.clock.24MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_24MHz_HSI=24000000 -DF_CPU=24000000
 CH32V00x_EVT.menu.clock.8MHz_HSI=8MHz Internal
 CH32V00x_EVT.menu.clock.8MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_8MHz_HSI=8000000 -DF_CPU=8000000
+CH32V00x_EVT.menu.clock.4MHz_HSI=4MHz Internal
+CH32V00x_EVT.menu.clock.4MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_4MHz_HSI=4000000 -DF_CPU=4000000
+CH32V00x_EVT.menu.clock.15MHz_HSI=1.5MHz Internal
+CH32V00x_EVT.menu.clock.15MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_1_5MHz_HSI=1500000 -DF_CPU=1500000
 CH32V00x_EVT.menu.clock.48MHz_HSE=48MHz External
 CH32V00x_EVT.menu.clock.48MHz_HSE.build.flags.clock=-DSYSCLK_FREQ_48MHz_HSE=48000000 -DF_CPU=48000000
 CH32V00x_EVT.menu.clock.24MHz_HSE=24MHz External
@@ -144,6 +192,13 @@ CH32V00x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V00x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V00x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V00x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V00x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V00x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V00x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V00x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -157,59 +212,8 @@ CH32V00x_EVT.menu.rtlib.full=Newlib Standard
 CH32V00x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-# Serial port and pinmap selection
-# Using SERIAL_UART_INSTANCE=0 means board default; SERIAL_UART_INSTANCE=1 means Serial1.
-# Using SERIAL_UART_PINMAP=2 means use second pinmap, eg. PIN_RX1_2.
-# The Board default pinmap is used when SERIAL_UART_PINMAP=0 or undefined.
-# Negative value -1 means no pinmap and don't use the board default pinmap. 
-CH32V00x_EVT.menu.xserial.boardDefault=Serial=Board Default
-CH32V00x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
-CH32V00x_EVT.menu.xserial.serial1=Serial=Serial1 (TX/RX=PD5/PD6)
-CH32V00x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1
-CH32V00x_EVT.menu.xserial.serial1_2=Serial=Serial1_2 (TX/RX=PD6/PD5)
-CH32V00x_EVT.menu.xserial.serial1_2.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=2
-CH32V00x_EVT.menu.xserial.serial1_3=Serial=Serial1_3 (TX/RX=PC0/PC1)
-CH32V00x_EVT.menu.xserial.serial1_3.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=3
-CH32V00x_EVT.menu.xserial.none=No Serial (smallest sketch)
-CH32V00x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
-
-# Other peripheral selection. -DIDE_MENU_PERIPHERALS disables any definitions made in the variant header.
-CH32V00x_EVT.build.periIDE=-DIDE_MENU_PERIPHERALS
-
-# Peripherals Options
-CH32V00x_EVT.menu.YperiADC.enable=enabled (default)
-CH32V00x_EVT.menu.YperiADC.enable.build.periADC=-DADC_MODULE_ENABLED
-CH32V00x_EVT.menu.YperiADC.disable=disabled
-CH32V00x_EVT.menu.YperiADC.disable.build.periADC=
-
-CH32V00x_EVT.menu.YperiUART.enable=enabled (default)
-CH32V00x_EVT.menu.YperiUART.enable.build.periUART=-DUART_MODULE_ENABLED
-CH32V00x_EVT.menu.YperiUART.disable=disabled
-CH32V00x_EVT.menu.YperiUART.disable.build.periUART=
-
-CH32V00x_EVT.menu.YperiSPI.auto=Board default
-# (F4 enabled; A4/J4 disabled)
-CH32V00x_EVT.menu.YperiSPI.auto.build.periSPI={build.spi_default}
-CH32V00x_EVT.menu.YperiSPI.enable=enabled (F4 only)
-CH32V00x_EVT.menu.YperiSPI.enable.build.periSPI=-DSPI_MODULE_ENABLED
-CH32V00x_EVT.menu.YperiSPI.disable=disabled
-CH32V00x_EVT.menu.YperiSPI.disable.build.periSPI=
-
-CH32V00x_EVT.menu.YperiI2C.enable=enabled (default)
-CH32V00x_EVT.menu.YperiI2C.enable.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=1
-CH32V00x_EVT.menu.YperiI2C.disableslave=I2C slave disabled
-CH32V00x_EVT.menu.YperiI2C.disableslave.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=0
-CH32V00x_EVT.menu.YperiI2C.disable=I2C disabled
-CH32V00x_EVT.menu.YperiI2C.disable.build.periI2C=
-
-CH32V00x_EVT.menu.YperiTimer.enable=enabled (default)
-CH32V00x_EVT.menu.YperiTimer.enable.build.periTimer=-DTIM_MODULE_ENABLED
-CH32V00x_EVT.menu.YperiTimer.disable=disabled
-CH32V00x_EVT.menu.YperiTimer.disable.build.periTimer=
-
-
 ##############################################################################
-##CH32VM00X_EVT Board   including V/M 002 004 005 006 007
+##CH32VM00X_EVT Board
 
 CH32VM00X_EVT.name=CH32V00x/M00x
 CH32VM00X_EVT.build.core=arduino
@@ -220,7 +224,6 @@ CH32VM00X_EVT.build.variant_h=variant_{build.board}.h
 CH32VM00X_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32V002F4 TSSOP20 Board
 CH32VM00X_EVT.menu.pnum.CH32V002F4=CH32V002F4 TSSOP20/QFN20
 CH32VM00X_EVT.menu.pnum.CH32V002F4.node=NODE_V002F4
 CH32VM00X_EVT.menu.pnum.CH32V002F4.upload.maximum_size=16384
@@ -230,7 +233,7 @@ CH32VM00X_EVT.menu.pnum.CH32V002F4.build.board=CH32V002F4
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.variant=CH32VM00X/CH32V002F4
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.chip=CH32V002F4
-CH32VM00X_EVT.menu.pnum.CH32V002F4.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V002F4.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.IQ_math_RV32=
@@ -238,8 +241,6 @@ CH32VM00X_EVT.menu.pnum.CH32V002F4.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.ldscript=LinkV002.ld
 CH32VM00X_EVT.menu.pnum.CH32V002F4.build.spi_default=-DSPI_MODULE_ENABLED
 
-#CH32V002A4 SOP16 Board
-#CH32V002A4 cannot have SPI enabled with I2C and UART, so board default is SPI disabled
 CH32VM00X_EVT.menu.pnum.CH32V002A4=CH32V002A4 SOP16
 CH32VM00X_EVT.menu.pnum.CH32V002A4.node=NODE_V002A4
 CH32VM00X_EVT.menu.pnum.CH32V002A4.upload.maximum_size=16384
@@ -249,7 +250,7 @@ CH32VM00X_EVT.menu.pnum.CH32V002A4.build.board=CH32V002A4
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.variant=CH32VM00X/CH32V002A4
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.chip=CH32V002A4
-CH32VM00X_EVT.menu.pnum.CH32V002A4.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V002A4.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.IQ_math_RV32=
@@ -257,7 +258,6 @@ CH32VM00X_EVT.menu.pnum.CH32V002A4.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.ldscript=LinkV002.ld
 CH32VM00X_EVT.menu.pnum.CH32V002A4.build.spi_default=
 
-#CH32V002D4 QFN12 Board
 CH32VM00X_EVT.menu.pnum.CH32V002D4=CH32V002D4 QFN12
 CH32VM00X_EVT.menu.pnum.CH32V002D4.node=NODE_V002D4
 CH32VM00X_EVT.menu.pnum.CH32V002D4.upload.maximum_size=16384
@@ -267,7 +267,7 @@ CH32VM00X_EVT.menu.pnum.CH32V002D4.build.board=CH32V002D4
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.variant=CH32VM00X/CH32V002D4
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.chip=CH32V002D4
-CH32VM00X_EVT.menu.pnum.CH32V002D4.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V002D4.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.IQ_math_RV32=
@@ -275,9 +275,8 @@ CH32VM00X_EVT.menu.pnum.CH32V002D4.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.ldscript=LinkV002.ld
 CH32VM00X_EVT.menu.pnum.CH32V002D4.build.spi_default=
 
-#CH32V002J4 SOP8 Board
 CH32VM00X_EVT.menu.pnum.CH32V002J4=CH32V002J4 SOP8
-CH32VM00X_EVT.menu.pnum.CH32V002J4.node=NODE_V002D4
+CH32VM00X_EVT.menu.pnum.CH32V002J4.node=NODE_V002J4
 CH32VM00X_EVT.menu.pnum.CH32V002J4.upload.maximum_size=16384
 CH32VM00X_EVT.menu.pnum.CH32V002J4.upload.maximum_data_size=4096
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.mcu=QingKe-V2C
@@ -285,7 +284,7 @@ CH32VM00X_EVT.menu.pnum.CH32V002J4.build.board=CH32V002J4
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.variant=CH32VM00X/CH32V002J4
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.chip=CH32V002J4
-CH32VM00X_EVT.menu.pnum.CH32V002J4.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V002J4.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.IQ_math_RV32=
@@ -293,7 +292,6 @@ CH32VM00X_EVT.menu.pnum.CH32V002J4.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.ldscript=LinkV002.ld
 CH32VM00X_EVT.menu.pnum.CH32V002J4.build.spi_default=
 
-#CH32V006K8 QFN32 EVT Board
 CH32VM00X_EVT.menu.pnum.CH32V006K8=CH32V006K8 QFN32 EVT
 CH32VM00X_EVT.menu.pnum.CH32V006K8.node=NODE_V006K8
 CH32VM00X_EVT.menu.pnum.CH32V006K8.upload.maximum_size=63488
@@ -303,7 +301,7 @@ CH32VM00X_EVT.menu.pnum.CH32V006K8.build.board=CH32V006K8
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.variant=CH32VM00X/CH32V006K8
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.chip=CH32V006K8
-CH32VM00X_EVT.menu.pnum.CH32V006K8.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V006K8.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.IQ_math_RV32=
@@ -311,7 +309,6 @@ CH32VM00X_EVT.menu.pnum.CH32V006K8.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.ldscript=Link.ld
 CH32VM00X_EVT.menu.pnum.CH32V006K8.build.spi_default=-DSPI_MODULE_ENABLED
 
-#CH32V006F8 QFN20/TSSOP20 Board
 CH32VM00X_EVT.menu.pnum.CH32V006F8=CH32V006F8 TSSOP20/QFN20
 CH32VM00X_EVT.menu.pnum.CH32V006F8.node=NODE_V006F8
 CH32VM00X_EVT.menu.pnum.CH32V006F8.upload.maximum_size=63488
@@ -321,7 +318,7 @@ CH32VM00X_EVT.menu.pnum.CH32V006F8.build.board=CH32V006F8
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.variant=CH32VM00X/CH32V006F8
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.chip=CH32V006F8
-CH32VM00X_EVT.menu.pnum.CH32V006F8.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V006F8.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.IQ_math_RV32=
@@ -329,7 +326,6 @@ CH32VM00X_EVT.menu.pnum.CH32V006F8.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.ldscript=Link.ld
 CH32VM00X_EVT.menu.pnum.CH32V006F8.build.spi_default=-DSPI_MODULE_ENABLED
 
-#CH32V006E8 QSOP24 Board
 CH32VM00X_EVT.menu.pnum.CH32V006E8=CH32V006E8 QSOP24
 CH32VM00X_EVT.menu.pnum.CH32V006E8.node=NODE_V006E8
 CH32VM00X_EVT.menu.pnum.CH32V006E8.upload.maximum_size=63488
@@ -339,7 +335,7 @@ CH32VM00X_EVT.menu.pnum.CH32V006E8.build.board=CH32V006E8
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.variant=CH32VM00X/CH32V006E8
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.chip=CH32V006E8
-CH32VM00X_EVT.menu.pnum.CH32V006E8.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32V006E8.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.IQ_math_RV32=
@@ -347,7 +343,6 @@ CH32VM00X_EVT.menu.pnum.CH32V006E8.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.ldscript=Link.ld
 CH32VM00X_EVT.menu.pnum.CH32V006E8.build.spi_default=-DSPI_MODULE_ENABLED
 
-#CH32M007E8 QSOP24 Board
 CH32VM00X_EVT.menu.pnum.CH32M007E8=CH32M007E8 QSOP24
 CH32VM00X_EVT.menu.pnum.CH32M007E8.node=NODE_V007E8
 CH32VM00X_EVT.menu.pnum.CH32M007E8.upload.maximum_size=63488
@@ -357,13 +352,63 @@ CH32VM00X_EVT.menu.pnum.CH32M007E8.build.board=CH32M007E8
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.series=CH32VM00X
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.variant=CH32VM00X/CH32M007E8
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.chip=CH32M007E8
-CH32VM00X_EVT.menu.pnum.CH32M007E8.build.march=rv32ecxw
+CH32VM00X_EVT.menu.pnum.CH32M007E8.build.march=rv32ecxw_zmmul
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.mabi=ilp32e
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.math_lib_gcc=-lm
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.IQ_math_RV32=
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.ch_extra_lib=-lprintf
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.ldscript=Link.ld
 CH32VM00X_EVT.menu.pnum.CH32M007E8.build.spi_default=-DSPI_MODULE_ENABLED
+
+
+# Serial port selection
+CH32VM00X_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH32VM00X_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH32VM00X_EVT.menu.xserial.serial1=Serial=Serial1 (TX/RX=PD5/PD6)
+CH32VM00X_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1
+CH32VM00X_EVT.menu.xserial.serial1_2=Serial=Serial1_1 (TX/RX=PD6/PD5)
+CH32VM00X_EVT.menu.xserial.serial1_2.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=1
+CH32VM00X_EVT.menu.xserial.serial1_3=Serial=Serial1_3 (TX/RX=PC0/PC1)
+CH32VM00X_EVT.menu.xserial.serial1_3.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=3
+CH32VM00X_EVT.menu.xserial.serial2=Serial=Serial2 (V005/6/7)
+CH32VM00X_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=-1
+CH32VM00X_EVT.menu.xserial.serialMulti=Dual Serial1-Serial2 (V005/6/7)
+CH32VM00X_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1 -DSERIAL_UART_PINMAP=-1
+CH32VM00X_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH32VM00X_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
+
+
+# Peripherals Options
+CH32VM00X_EVT.build.periIDE=-DIDE_MENU_PERIPHERALS
+
+CH32VM00X_EVT.menu.YperiADC.enable=enabled (default)
+CH32VM00X_EVT.menu.YperiADC.enable.build.periADC=-DADC_MODULE_ENABLED
+CH32VM00X_EVT.menu.YperiADC.disable=disabled
+CH32VM00X_EVT.menu.YperiADC.disable.build.periADC=
+
+CH32VM00X_EVT.menu.YperiUART.enable=enabled (default)
+CH32VM00X_EVT.menu.YperiUART.enable.build.periUART=-DUART_MODULE_ENABLED
+CH32VM00X_EVT.menu.YperiUART.disable=disabled
+CH32VM00X_EVT.menu.YperiUART.disable.build.periUART=
+
+CH32VM00X_EVT.menu.YperiSPI.auto=Board default
+CH32VM00X_EVT.menu.YperiSPI.auto.build.periSPI={build.spi_default}
+CH32VM00X_EVT.menu.YperiSPI.enable=enabled (F4/A4 only)
+CH32VM00X_EVT.menu.YperiSPI.enable.build.periSPI=-DSPI_MODULE_ENABLED
+CH32VM00X_EVT.menu.YperiSPI.disable=disabled
+CH32VM00X_EVT.menu.YperiSPI.disable.build.periSPI=
+
+CH32VM00X_EVT.menu.YperiI2C.enable=enabled (default)
+CH32VM00X_EVT.menu.YperiI2C.enable.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=1
+CH32VM00X_EVT.menu.YperiI2C.disableslave=I2C slave disabled
+CH32VM00X_EVT.menu.YperiI2C.disableslave.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=0
+CH32VM00X_EVT.menu.YperiI2C.disable=I2C disabled
+CH32VM00X_EVT.menu.YperiI2C.disable.build.periI2C=
+
+CH32VM00X_EVT.menu.YperiTimer.enable=enabled (default)
+CH32VM00X_EVT.menu.YperiTimer.enable.build.periTimer=-DTIM_MODULE_ENABLED
+CH32VM00X_EVT.menu.YperiTimer.disable=disabled
+CH32VM00X_EVT.menu.YperiTimer.disable.build.periTimer=
 
 
 # Upload menu
@@ -384,6 +429,8 @@ CH32VM00X_EVT.menu.clock.24MHz_HSI=24MHz Internal
 CH32VM00X_EVT.menu.clock.24MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_24MHz_HSI=24000000 -DF_CPU=24000000
 CH32VM00X_EVT.menu.clock.8MHz_HSI=8MHz Internal
 CH32VM00X_EVT.menu.clock.8MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_8MHz_HSI=8000000 -DF_CPU=8000000
+CH32VM00X_EVT.menu.clock.4MHz_HSI=4MHz Internal
+CH32VM00X_EVT.menu.clock.4MHz_HSI.build.flags.clock=-DSYSCLK_FREQ_4MHz_HSI=4000000 -DF_CPU=4000000
 CH32VM00X_EVT.menu.clock.48MHz_HSE=48MHz External
 CH32VM00X_EVT.menu.clock.48MHz_HSE.build.flags.clock=-DSYSCLK_FREQ_48MHz_HSE=48000000 -DF_CPU=48000000
 CH32VM00X_EVT.menu.clock.24MHz_HSE=24MHz External
@@ -426,6 +473,13 @@ CH32VM00X_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32VM00X_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32VM00X_EVT.menu.compatibility.disabled=Disabled (default)
+CH32VM00X_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32VM00X_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32VM00X_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32VM00X_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32VM00X_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -439,66 +493,8 @@ CH32VM00X_EVT.menu.rtlib.full=Newlib Standard
 CH32VM00X_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-# Serial port and pinmap selection
-# VM00X USART1 pinmaps TX/RX: 0=PD5/PD6 _1=PD6/PD5 _2=PD0/PD1 _3=PC0/PC1 _4=PD1/PB3 _5=PB3/PD1 _6=PC5/PC6, _7=PB5/PB6, _8=PA0/PA1 _9=PA0/PC4
-# V002/V004: no port B => 0/1/2/3/8/9
-# Using SERIAL_UART_INSTANCE=0 means board default; SERIAL_UART_INSTANCE=1 means Serial1.
-# Using SERIAL_UART_PINMAP=2 means use second pinmap, eg. PIN_RX1_2.
-# The Board default pinmap is used when SERIAL_UART_PINMAP=0 or undefined.
-# Negative value -1 means no pinmap and don't use the board default pinmap. 
-CH32VM00X_EVT.menu.xserial.boardDefault=Serial=Board Default
-CH32VM00X_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
-CH32VM00X_EVT.menu.xserial.serial1=Serial=Serial1 (TX/RX=PD5/PD6)
-CH32VM00X_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=-1
-CH32VM00X_EVT.menu.xserial.serial1_2=Serial=Serial1_1 (TX/RX=PD6/PD5)
-CH32VM00X_EVT.menu.xserial.serial1_2.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=1
-CH32VM00X_EVT.menu.xserial.serial1_3=Serial=Serial1_3 (TX/RX=PC0/PC1)
-CH32VM00X_EVT.menu.xserial.serial1_3.build.serial_flags=-DSERIAL_UART_INSTANCE=1 -DSERIAL_UART_PINMAP=3
-CH32VM00X_EVT.menu.xserial.serial2=Serial=Serial2 (V005/6/7)
-CH32VM00X_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=-1
-CH32VM00X_EVT.menu.xserial.serialMulti=Dual Serial1-Serial2 (V005/6/7)
-CH32VM00X_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1 -DSERIAL_UART_PINMAP=-1
-CH32VM00X_EVT.menu.xserial.none=No Serial (smallest sketch)
-CH32VM00X_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
-
-# Other peripheral selection. -DIDE_MENU_PERIPHERALS disables any definitions made in the variant header.
-CH32VM00X_EVT.build.periIDE=-DIDE_MENU_PERIPHERALS
-
-# Peripherals Options
-CH32VM00X_EVT.menu.YperiADC.enable=enabled (default)
-CH32VM00X_EVT.menu.YperiADC.enable.build.periADC=-DADC_MODULE_ENABLED
-CH32VM00X_EVT.menu.YperiADC.disable=disabled
-CH32VM00X_EVT.menu.YperiADC.disable.build.periADC=
-
-CH32VM00X_EVT.menu.YperiUART.enable=enabled (default)
-CH32VM00X_EVT.menu.YperiUART.enable.build.periUART=-DUART_MODULE_ENABLED
-CH32VM00X_EVT.menu.YperiUART.disable=disabled
-CH32VM00X_EVT.menu.YperiUART.disable.build.periUART=
-
-CH32VM00X_EVT.menu.YperiSPI.auto=Board default
-# (F4/A4 enabled; D4/J4 disabled)
-CH32VM00X_EVT.menu.YperiSPI.auto.build.periSPI={build.spi_default}
-CH32VM00X_EVT.menu.YperiSPI.enable=enabled (F4/A4 only)
-CH32VM00X_EVT.menu.YperiSPI.enable.build.periSPI=-DSPI_MODULE_ENABLED
-CH32VM00X_EVT.menu.YperiSPI.disable=disabled
-CH32VM00X_EVT.menu.YperiSPI.disable.build.periSPI=
-
-CH32VM00X_EVT.menu.YperiI2C.enable=enabled (default)
-CH32VM00X_EVT.menu.YperiI2C.enable.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=1
-CH32VM00X_EVT.menu.YperiI2C.disableslave=I2C slave disabled
-CH32VM00X_EVT.menu.YperiI2C.disableslave.build.periI2C=-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=0
-CH32VM00X_EVT.menu.YperiI2C.disable=I2C disabled
-CH32VM00X_EVT.menu.YperiI2C.disable.build.periI2C=
-
-CH32VM00X_EVT.menu.YperiTimer.enable=enabled (default)
-CH32VM00X_EVT.menu.YperiTimer.enable.build.periTimer=-DTIM_MODULE_ENABLED
-CH32VM00X_EVT.menu.YperiTimer.disable=disabled
-CH32VM00X_EVT.menu.YperiTimer.disable.build.periTimer=
-
-
-
 ##############################################################################
-##CH32X035_EVT Board   
+##CH32X035_EVT Board
 
 CH32X035_EVT.name=CH32X035/X033
 CH32X035_EVT.build.core=arduino
@@ -509,7 +505,6 @@ CH32X035_EVT.build.variant_h=variant_{build.board}.h
 CH32X035_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32X035G8U EVT Board
 CH32X035_EVT.menu.pnum.CH32X035G8U=CH32X035G8U QFN28 EVT
 CH32X035_EVT.menu.pnum.CH32X035G8U.node=NODE_X035G8U
 CH32X035_EVT.menu.pnum.CH32X035G8U.upload.maximum_size=63488
@@ -525,7 +520,6 @@ CH32X035_EVT.menu.pnum.CH32X035G8U.build.math_lib_gcc=-lm
 CH32X035_EVT.menu.pnum.CH32X035G8U.build.IQ_math_RV32=
 CH32X035_EVT.menu.pnum.CH32X035G8U.build.ch_extra_lib=-lprintf
 
-#CH32X033F8P EVT Board
 CH32X035_EVT.menu.pnum.CH32X033F8P=CH32X033F8P TSSOP20
 CH32X035_EVT.menu.pnum.CH32X033F8P.node=NODE_X033F8P
 CH32X035_EVT.menu.pnum.CH32X033F8P.upload.maximum_size=63488
@@ -540,6 +534,30 @@ CH32X035_EVT.menu.pnum.CH32X033F8P.build.mabi=ilp32
 CH32X035_EVT.menu.pnum.CH32X033F8P.build.math_lib_gcc=-lm
 CH32X035_EVT.menu.pnum.CH32X033F8P.build.IQ_math_RV32=
 CH32X035_EVT.menu.pnum.CH32X033F8P.build.ch_extra_lib=-lprintf
+
+
+# Serial port selection
+CH32X035_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH32X035_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH32X035_EVT.menu.xserial.serial1=Serial=Serial1
+CH32X035_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+CH32X035_EVT.menu.xserial.serial2=Serial=Serial2
+CH32X035_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
+CH32X035_EVT.menu.xserial.serial3=Serial=Serial3 (X035 only)
+CH32X035_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
+CH32X035_EVT.menu.xserial.serial4=Serial=Serial4
+CH32X035_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
+CH32X035_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
+CH32X035_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+CH32X035_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH32X035_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
+
+
+# USB support
+CH32X035_EVT.menu.usb.none=None
+CH32X035_EVT.menu.usb.none.build.usb_flags=
+CH32X035_EVT.menu.usb.usbcdc=USB CDC Serial for CH32X033/35 (TODO)
+CH32X035_EVT.menu.usb.usbcdc.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
 
 
 # Upload menu
@@ -600,6 +618,13 @@ CH32X035_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32X035_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32X035_EVT.menu.compatibility.disabled=Disabled (default)
+CH32X035_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32X035_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32X035_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32X035_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32X035_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -613,34 +638,8 @@ CH32X035_EVT.menu.rtlib.full=Newlib Standard
 CH32X035_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-# Serial port selection
-CH32X035_EVT.menu.xserial.boardDefault=Serial=Board Default
-CH32X035_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
-CH32X035_EVT.menu.xserial.serial1=Serial=Serial1
-CH32X035_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
-CH32X035_EVT.menu.xserial.serial2=Serial=Serial2
-CH32X035_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
-CH32X035_EVT.menu.xserial.serial3=Serial=Serial3 (X035 only)
-CH32X035_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
-CH32X035_EVT.menu.xserial.serial4=Serial=Serial4
-CH32X035_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
-CH32X035_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
-CH32X035_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
-CH32X035_EVT.menu.xserial.none=No Serial (smallest sketch)
-CH32X035_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
-
-
-# USB support
-CH32X035_EVT.menu.usb.none=None
-CH32X035_EVT.menu.usb.none.build.usb_flags=
-CH32X035_EVT.menu.usb.usbcdc=USB CDC Serial for CH32X033/35 (TODO)
-CH32X035_EVT.menu.usb.usbcdc.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
-
-
-
-
 ##############################################################################
-##CH32V10x_EVT Board   -lprintf, CH32V10x_3V3: 3.3V power supply  CH32V10x_5V: 5V power supply
+##CH32V10x_EVT Board
 
 CH32V10x_EVT.name=CH32V10x
 CH32V10x_EVT.build.core=arduino
@@ -651,7 +650,6 @@ CH32V10x_EVT.build.variant_h=variant_{build.board}.h
 CH32V10x_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32V103R8T6 EVT Board
 CH32V10x_EVT.menu.pnum.CH32V103R8T6=CH32V103R8T6 EVT
 CH32V10x_EVT.menu.pnum.CH32V103R8T6.node=NODE_V103R8T6
 CH32V10x_EVT.menu.pnum.CH32V103R8T6.upload.maximum_size=65536
@@ -666,6 +664,21 @@ CH32V10x_EVT.menu.pnum.CH32V103R8T6.build.mabi=ilp32
 CH32V10x_EVT.menu.pnum.CH32V103R8T6.build.math_lib_gcc=-lm
 CH32V10x_EVT.menu.pnum.CH32V103R8T6.build.IQ_math_RV32=
 CH32V10x_EVT.menu.pnum.CH32V103R8T6.build.ch_extra_lib=-lprintf
+
+
+# Serial port selection
+CH32V10x_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH32V10x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH32V10x_EVT.menu.xserial.serial1=Serial=Serial1
+CH32V10x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+CH32V10x_EVT.menu.xserial.serial2=Serial=Serial2
+CH32V10x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
+CH32V10x_EVT.menu.xserial.serial3=Serial=Serial3
+CH32V10x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
+CH32V10x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial3)
+CH32V10x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+CH32V10x_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH32V10x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
 
 
 # Upload menu
@@ -732,6 +745,13 @@ CH32V10x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V10x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V10x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V10x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V10x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V10x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V10x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V10x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -745,25 +765,8 @@ CH32V10x_EVT.menu.rtlib.full=Newlib Standard
 CH32V10x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-# Serial port selection
-CH32V10x_EVT.menu.xserial.boardDefault=Serial=Board Defaul
-CH32V10x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
-CH32V10x_EVT.menu.xserial.serial1=Serial=Serial1
-CH32V10x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
-CH32V10x_EVT.menu.xserial.serial2=Serial=Serial2
-CH32V10x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
-CH32V10x_EVT.menu.xserial.serial3=Serial=Serial3
-CH32V10x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
-CH32V10x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial3)
-CH32V10x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
-CH32V10x_EVT.menu.xserial.none=No Serial (smallest sketch)
-CH32V10x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
-
-
-
-
 ##############################################################################
-##CH32V20x_EVT Board   
+##CH32V20x_EVT Board
 
 CH32V20x_EVT.name=CH32V20x
 CH32V20x_EVT.build.core=arduino
@@ -774,7 +777,6 @@ CH32V20x_EVT.build.variant_h=variant_{build.board}.h
 CH32V20x_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32V203RB LQFP64 (CH32V203R-EVT-R1 CH32V203C8T6)
 CH32V20x_EVT.menu.pnum.CH32V203RB=CH32V203RB LQFP64 EVT
 CH32V20x_EVT.menu.pnum.CH32V203RB.node=NODE_V203RB
 CH32V20x_EVT.menu.pnum.CH32V203RB.upload.maximum_size=131072
@@ -783,14 +785,28 @@ CH32V20x_EVT.menu.pnum.CH32V203RB.build.mcu=QingKe-V4C
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.board=CH32V203RB
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.variant=CH32V20x/CH32V203RB
-CH32V20x_EVT.menu.pnum.CH32V203RB.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203RB.build.chip=CH32V20x_D8
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203RB.build.ch_extra_lib=-lprintf
 
-#CH32V203G8 QSOP28
+CH32V20x_EVT.menu.pnum.CH32V208WB=CH32V208WBU6 QFN68 EVT
+CH32V20x_EVT.menu.pnum.CH32V208WB.node=NODE_V208WB
+CH32V20x_EVT.menu.pnum.CH32V208WB.upload.maximum_size=131072
+CH32V20x_EVT.menu.pnum.CH32V208WB.upload.maximum_data_size=65536
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.mcu=QingKe-V4C
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.board=CH32V208WB
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.series=CH32V20x
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.variant=CH32V20x/CH32V208WB
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.chip=CH32V20x_D8W
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.march=rv32imacxw
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.mabi=ilp32
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.math_lib_gcc=-lm
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.IQ_math_RV32=
+CH32V20x_EVT.menu.pnum.CH32V208WB.build.ch_extra_lib=-lprintf
+
 CH32V20x_EVT.menu.pnum.CH32V203G8=CH32V203G8 QSOP28
 CH32V20x_EVT.menu.pnum.CH32V203G8.node=NODE_V203G8
 CH32V20x_EVT.menu.pnum.CH32V203G8.upload.maximum_size=65536
@@ -799,14 +815,13 @@ CH32V20x_EVT.menu.pnum.CH32V203G8.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.board=CH32V203G8
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.variant=CH32V20x/CH32V203G8
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203G8.build.ch_extra_lib=-lprintf
 
-#CH32V203G6 QFN28
 CH32V20x_EVT.menu.pnum.CH32V203G6=CH32V203G6 QFN28
 CH32V20x_EVT.menu.pnum.CH32V203G6.node=NODE_V203G6
 CH32V20x_EVT.menu.pnum.CH32V203G6.upload.maximum_size=32768
@@ -815,15 +830,13 @@ CH32V20x_EVT.menu.pnum.CH32V203G6.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.board=CH32V203G6
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.variant=CH32V20x/CH32V203G6
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203G6.build.ch_extra_lib=-lprintf
 
-#CH32V203C8 LQFP/QFN48 EVT Board (CH32V203C8T6-EVT-R0 LQFP48)
-# TODO: Not supported yet: the only known other V203 EVT Board CH32V203F6P6-EVT-R0 TSSOP20.
 CH32V20x_EVT.menu.pnum.CH32V203C8=CH32V203C8 LQFP/QFN48 EVT
 CH32V20x_EVT.menu.pnum.CH32V203C8.node=NODE_V203C8
 CH32V20x_EVT.menu.pnum.CH32V203C8.upload.maximum_size=65536
@@ -832,14 +845,13 @@ CH32V20x_EVT.menu.pnum.CH32V203C8.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.board=CH32V203C8
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.variant=CH32V20x/CH32V203C8
-CH32V20x_EVT.menu.pnum.CH32V203C8.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203C8.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203C8.build.ch_extra_lib=-lprintf
 
-#CH32V203C6 LQFP48
 CH32V20x_EVT.menu.pnum.CH32V203C6=CH32V203C6 LQFP48
 CH32V20x_EVT.menu.pnum.CH32V203C6.node=NODE_V203C6
 CH32V20x_EVT.menu.pnum.CH32V203C6.upload.maximum_size=32768
@@ -848,14 +860,13 @@ CH32V20x_EVT.menu.pnum.CH32V203C6.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.board=CH32V203C6
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.variant=CH32V20x/CH32V203C6
-CH32V20x_EVT.menu.pnum.CH32V203C6.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203C6.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.ch_extra_lib=-lprintf
 
-#Adafruit QTPy CH32V203G6 Board
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY=Adafruit QTPy CH32V203G6
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.node=NODE_V203G6_ADAFRUIT_QTPY
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.upload.maximum_size=229376
@@ -864,14 +875,13 @@ CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.board=CH32V203G6_ADAFRUIT_QTPY
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.variant=CH32V20x/CH32V203G6_ADAFRUIT_QTPY
-CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.build.ch_extra_lib=-lprintf
 
-#LANA TNY CH32V203G6 Board
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY=LANA TNY CH32V203G6
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.node=NODE_V203G6_LANA_TNY
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.upload.maximum_size=229376
@@ -880,7 +890,7 @@ CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.mcu=QingKe-V4B
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.board=CH32V203G6_LANA_TNY
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.series=CH32V20x
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.variant=CH32V20x/CH32V203G6_LANA_TNY
-CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.chip=CH32V203
+CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.chip=CH32V20x_D6
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.march=rv32imacxw
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203G6_LANA_TNY.build.math_lib_gcc=-lm
@@ -895,9 +905,9 @@ CH32V20x_EVT.menu.xserial.serial1=Serial=Serial1 (not on F6)
 CH32V20x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
 CH32V20x_EVT.menu.xserial.serial2=Serial=Serial2
 CH32V20x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
-CH32V20x_EVT.menu.xserial.serial3=Serial=Serial3 (only C8/RB)
+CH32V20x_EVT.menu.xserial.serial3=Serial=Serial3 (only C8/RB/WB)
 CH32V20x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
-CH32V20x_EVT.menu.xserial.serial4=Serial=Serial4 (only C8/RB)
+CH32V20x_EVT.menu.xserial.serial4=Serial=Serial4 (only C8/RB/WB)
 CH32V20x_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
 CH32V20x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
 CH32V20x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
@@ -990,6 +1000,13 @@ CH32V20x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V20x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V20x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V20x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V20x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V20x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V20x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V20x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1003,10 +1020,8 @@ CH32V20x_EVT.menu.rtlib.full=Newlib Standard
 CH32V20x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-
-
 ##############################################################################
-##CH32V30x_EVT Board   -lprintfloat, CH32V30x_C: connected product_line  CH32V30x: normal product_line
+##CH32V30x_EVT Board
 
 CH32V30x_EVT.name=CH32V30x
 CH32V30x_EVT.build.core=arduino
@@ -1017,7 +1032,6 @@ CH32V30x_EVT.build.variant_h=variant_{build.board}.h
 CH32V30x_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32V307VCT6 EVT Board
 CH32V30x_EVT.menu.pnum.CH32V307VCT6=CH32V307VCT6 EVT
 CH32V30x_EVT.menu.pnum.CH32V307VCT6.node=NODE_V307VCT6
 CH32V30x_EVT.menu.pnum.CH32V307VCT6.upload.maximum_size=262144
@@ -1144,6 +1158,13 @@ CH32V30x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32V30x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32V30x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32V30x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32V30x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V30x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32V30x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32V30x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1157,10 +1178,8 @@ CH32V30x_EVT.menu.rtlib.full=Newlib Standard
 CH32V30x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-
-
 ##############################################################################
-##CH32L10x_EVT Board   -lprintf
+##CH32L10x_EVT Board
 
 CH32L10x_EVT.name=CH32L10x
 CH32L10x_EVT.build.core=arduino
@@ -1171,7 +1190,6 @@ CH32L10x_EVT.build.variant_h=variant_{build.board}.h
 CH32L10x_EVT.debug.tool=gdb-WCH_LinkE
 
 
-#CH32L103C8T6 EVT Board
 CH32L10x_EVT.menu.pnum.CH32L103C8T6=CH32L103C8T6 EVT
 CH32L10x_EVT.menu.pnum.CH32L103C8T6.node=NODE_L103C8T6
 CH32L10x_EVT.menu.pnum.CH32L103C8T6.upload.maximum_size=65536
@@ -1186,6 +1204,23 @@ CH32L10x_EVT.menu.pnum.CH32L103C8T6.build.mabi=ilp32
 CH32L10x_EVT.menu.pnum.CH32L103C8T6.build.math_lib_gcc=-lm
 CH32L10x_EVT.menu.pnum.CH32L103C8T6.build.IQ_math_RV32=
 CH32L10x_EVT.menu.pnum.CH32L103C8T6.build.ch_extra_lib=-lprintf
+
+
+# Serial port selection
+CH32L10x_EVT.menu.xserial.boardDefault=Serial=Board Default
+CH32L10x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
+CH32L10x_EVT.menu.xserial.serial1=Serial=Serial1
+CH32L10x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+CH32L10x_EVT.menu.xserial.serial2=Serial=Serial2
+CH32L10x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
+CH32L10x_EVT.menu.xserial.serial3=Serial=Serial3
+CH32L10x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
+CH32L10x_EVT.menu.xserial.serial4=Serial=Serial4
+CH32L10x_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
+CH32L10x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
+CH32L10x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
+CH32L10x_EVT.menu.xserial.none=No Serial (smallest sketch)
+CH32L10x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
 
 
 # Upload menu
@@ -1258,6 +1293,13 @@ CH32L10x_EVT.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
 CH32L10x_EVT.menu.dbg.enable_all.build.flags.debug=-g
 
 
+# Compatibility mode
+CH32L10x_EVT.menu.compatibility.disabled=Disabled (default)
+CH32L10x_EVT.menu.compatibility.disabled.build.flags.compatibility=
+CH32L10x_EVT.menu.compatibility.enabled=Enabled (may use more program space)
+CH32L10x_EVT.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # C Runtime Library
 CH32L10x_EVT.menu.rtlib.nano=Newlib Nano (default)
 CH32L10x_EVT.menu.rtlib.nano.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs
@@ -1271,30 +1313,12 @@ CH32L10x_EVT.menu.rtlib.full=Newlib Standard
 CH32L10x_EVT.menu.rtlib.full.build.flags.ldflags=--specs=nosys.specs
 
 
-# Serial port selection
-CH32L10x_EVT.menu.xserial.boardDefault=Serial=Board Default
-CH32L10x_EVT.menu.xserial.boardDefault.build.serial_flags=-DSERIAL_UART_INSTANCE=0
-CH32L10x_EVT.menu.xserial.serial1=Serial=Serial1
-CH32L10x_EVT.menu.xserial.serial1.build.serial_flags=-DSERIAL_UART_INSTANCE=1
-CH32L10x_EVT.menu.xserial.serial2=Serial=Serial2
-CH32L10x_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
-CH32L10x_EVT.menu.xserial.serial3=Serial=Serial3
-CH32L10x_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
-CH32L10x_EVT.menu.xserial.serial4=Serial=Serial4
-CH32L10x_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
-CH32L10x_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial4)
-CH32L10x_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
-CH32L10x_EVT.menu.xserial.none=No Serial (smallest sketch)
-CH32L10x_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
-
 ##############################################################################
-##CH32V4x7 Board series
+##CH32V4x7_BOARDS Board
 
 CH32V4x7_BOARDS.name=CH32V4x7
 CH32V4x7_BOARDS.build.board=CH32V4x7_BOARDS
 CH32V4x7_BOARDS.debug.tool=
-
-# Shared Metro configuration: preserve the installed 32 KiB TinyUF2 bootloader.
 CH32V4x7_BOARDS.build.core=arduino
 CH32V4x7_BOARDS.build.series=CH32V4x7
 CH32V4x7_BOARDS.build.variant=CH32V4x7/ADAFRUIT_METRO
@@ -1320,11 +1344,12 @@ CH32V4x7_BOARDS.build.preferred_out_format=uf2
 CH32V4x7_BOARDS.upload.maximum_size=491520
 CH32V4x7_BOARDS.upload.maximum_data_size=203776
 
-# USB discovery identifies the family; choose the fitted chip in Board select.
+
 CH32V4x7_BOARDS.vid.0=0x239A
 CH32V4x7_BOARDS.pid.0=0x817D
 CH32V4x7_BOARDS.vid.1=0x239A
 CH32V4x7_BOARDS.pid.1=0x817F
+
 
 # Clock Select
 CH32V4x7_BOARDS.menu.clock.100MHz=100 MHz (hardware I2C)
@@ -1334,6 +1359,14 @@ CH32V4x7_BOARDS.menu.clock.200MHz=200 MHz (I3C Wire unavailable)
 CH32V4x7_BOARDS.menu.clock.200MHz.build.f_cpu=200000000
 CH32V4x7_BOARDS.menu.clock.200MHz.build.flags.clock=-DF_CPU=200000000 -DHSE_VALUE=25000000
 
+
+# Compatibility mode
+CH32V4x7_BOARDS.menu.compatibility.disabled=Disabled (default)
+CH32V4x7_BOARDS.menu.compatibility.disabled.build.flags.compatibility=
+CH32V4x7_BOARDS.menu.compatibility.enabled=Enabled (may use more program space)
+CH32V4x7_BOARDS.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
 # Upload menu
 CH32V4x7_BOARDS.menu.upload_method.uf2=TinyUF2 (USB drive)
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool=uf2
@@ -1341,14 +1374,105 @@ CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool.default=uf2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.protocol=
 CH32V4x7_BOARDS.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
 
-# Adafruit Metro CH32V407
+
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407=Adafruit Metro CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.board=ADAFRUIT_METRO_CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.chip=CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.pid=0x817D
 
-# Adafruit Metro CH32V467
+
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467=Adafruit Metro CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.board=ADAFRUIT_METRO_CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.chip=CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.pid=0x817F
+
+
+##############################################################################
+## Adafruit Jaywalk
+
+adafruit_jaywalk.name=Adafruit Jaywalk
+adafruit_jaywalk.vid.0=0x239A
+adafruit_jaywalk.pid.0=0x8189
+adafruit_jaywalk.build.core=arduino
+adafruit_jaywalk.build.series=CH32V20x
+adafruit_jaywalk.build.chip=CH32V203
+adafruit_jaywalk.build.board=CH32V203G6_ADAFRUIT_JAYWALK
+adafruit_jaywalk.build.variant=CH32V20x/CH32V203G6_ADAFRUIT_JAYWALK
+adafruit_jaywalk.build.variant_h=variant_CH32V203G6_ADAFRUIT_JAYWALK.h
+adafruit_jaywalk.build.mcu=QingKe-V4B
+adafruit_jaywalk.build.march=rv32imacxw
+adafruit_jaywalk.build.mabi=ilp32
+adafruit_jaywalk.build.ch_extra_lib=-lprintf
+adafruit_jaywalk.build.math_lib_gcc=-lm
+adafruit_jaywalk.build.IQ_math_RV32=
+adafruit_jaywalk.build.f_cpu=96000000
+adafruit_jaywalk.build.flags.clock=-DSYSCLK_FREQ_96MHz_HSI=96000000 -DF_CPU=96000000
+adafruit_jaywalk.build.usb_flags=-DUSBCON -DUSE_TINYUSB -DCFG_TUD_WCH_USBIP_FSDEV=1 "-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"
+adafruit_jaywalk.build.serial_flags=-DSERIAL_UART_INSTANCE=1
+adafruit_jaywalk.build.flags.ldflags=--specs=nano.specs --specs=nosys.specs -Wl,--defsym=__FLASH_ORIGIN={build.flash_offset} -Wl,--defsym=_Z28TinyUSB_Port_GetSerialNumberPh=jaywalkUsbSerial
+adafruit_jaywalk.upload.maximum_size=229376
+adafruit_jaywalk.upload.maximum_data_size=10240
+
+
+# Optimizations
+adafruit_jaywalk.menu.opt.osstd=Smallest (-Os default)
+adafruit_jaywalk.menu.opt.osstd.build.flags.optimize=-Os
+adafruit_jaywalk.menu.opt.oslto=Smallest (-Os) with LTO
+adafruit_jaywalk.menu.opt.oslto.build.flags.optimize=-Os -flto
+adafruit_jaywalk.menu.opt.o1std=Fast (-O1)
+adafruit_jaywalk.menu.opt.o1std.build.flags.optimize=-O1
+adafruit_jaywalk.menu.opt.o1lto=Fast (-O1) with LTO
+adafruit_jaywalk.menu.opt.o1lto.build.flags.optimize=-O1 -flto
+adafruit_jaywalk.menu.opt.o2std=Faster (-O2)
+adafruit_jaywalk.menu.opt.o2std.build.flags.optimize=-O2
+adafruit_jaywalk.menu.opt.o2lto=Faster (-O2) with LTO
+adafruit_jaywalk.menu.opt.o2lto.build.flags.optimize=-O2 -flto
+adafruit_jaywalk.menu.opt.o3std=Fastest (-O3)
+adafruit_jaywalk.menu.opt.o3std.build.flags.optimize=-O3
+adafruit_jaywalk.menu.opt.o3lto=Fastest (-O3) with LTO
+adafruit_jaywalk.menu.opt.o3lto.build.flags.optimize=-O3 -flto
+adafruit_jaywalk.menu.opt.ogstd=Debug (-Og)
+adafruit_jaywalk.menu.opt.ogstd.build.flags.optimize=-Og
+adafruit_jaywalk.menu.opt.o0std=No Optimization (-O0)
+adafruit_jaywalk.menu.opt.o0std.build.flags.optimize=-O0
+
+
+# Debug information
+adafruit_jaywalk.menu.dbg.none=None
+adafruit_jaywalk.menu.dbg.none.build.flags.debug=-DNDEBUG
+adafruit_jaywalk.menu.dbg.enable_sym=Symbols Enabled (-g)
+adafruit_jaywalk.menu.dbg.enable_sym.build.flags.debug=-g -DNDEBUG
+adafruit_jaywalk.menu.dbg.enable_log=Core logs Enabled
+adafruit_jaywalk.menu.dbg.enable_log.build.flags.debug=
+adafruit_jaywalk.menu.dbg.enable_all=Core Logs and Symbols Enabled (-g)
+adafruit_jaywalk.menu.dbg.enable_all.build.flags.debug=-g
+
+
+# Compatibility mode
+adafruit_jaywalk.menu.compatibility.disabled=Disabled (default)
+adafruit_jaywalk.menu.compatibility.disabled.build.flags.compatibility=
+adafruit_jaywalk.menu.compatibility.enabled=Enabled (may use more program space)
+adafruit_jaywalk.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_COMPATIBILITY
+
+
+adafruit_jaywalk.menu.upload_method.uf2=TinyUF2 (USB drive)
+adafruit_jaywalk.menu.upload_method.uf2.upload.tool=uf2
+adafruit_jaywalk.menu.upload_method.uf2.upload.tool.default=uf2
+adafruit_jaywalk.menu.upload_method.uf2.upload.protocol=
+adafruit_jaywalk.menu.upload_method.uf2.build.board=CH32V203G6_ADAFRUIT_JAYWALK_UF2
+adafruit_jaywalk.menu.upload_method.uf2.build.flash_offset=0x6000
+adafruit_jaywalk.menu.upload_method.uf2.upload.maximum_size=204800
+adafruit_jaywalk.menu.upload_method.uf2.build.uf2_family=0x699b62ec
+adafruit_jaywalk.menu.upload_method.uf2.build.preferred_out_format=uf2
+adafruit_jaywalk.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
+
+
+# Upload menu
+adafruit_jaywalk.menu.upload_method.swdMethod=WCH-SWD
+adafruit_jaywalk.menu.upload_method.swdMethod.upload.protocol=
+adafruit_jaywalk.menu.upload_method.swdMethod.upload.options=
+adafruit_jaywalk.menu.upload_method.swdMethod.upload.tool=WCH_linkE
+adafruit_jaywalk.menu.upload_method.ispMethod=WCH-ISP
+adafruit_jaywalk.menu.upload_method.ispMethod.upload.protocol=
+adafruit_jaywalk.menu.upload_method.ispMethod.upload.options=
+adafruit_jaywalk.menu.upload_method.ispMethod.upload.tool=wchisp
