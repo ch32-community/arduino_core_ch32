@@ -35,17 +35,17 @@ def matches_board(volume, board_id):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--volume', required=True, help='mounted UF2 volume')
+    parser.add_argument('--board-id', help='TinyUF2 Board-ID for the Windows UF2_Board port')
     parser.add_argument('--family', required=True, help='UF2 family ID')
     parser.add_argument('--base', required=True, help='application flash address')
     parser.add_argument('input', help='compiled BIN file')
     args = parser.parse_args(argv)
 
-    # Only Jaywalk opts into 1200-baud reset. Verify its USB serial and
-    # TinyUF2 Board-ID before using any drive for the selected COM port.
-    if (sys.platform == 'win32' and args.family.lower() == '0x699b62ec' and
-            args.base.lower() == '0x6000' and re.fullmatch(r'COM[1-9][0-9]*', args.volume, re.I)):
+    if sys.platform == 'win32' and re.fullmatch(r'COM[1-9][0-9]*', args.volume, re.I):
+        if args.board_id not in USB_DEVICES:
+            parser.error('Select a supported TinyUF2 board or specify its mounted drive.')
         try:
-            args.volume = wait_for_jaywalk(args.volume)
+            args.volume = wait_for_board(args.volume, args.board_id)
         except (OSError, ValueError) as error:
             parser.error(f'{error}. Double-click RESET and select the mounted drive.')
 
@@ -71,16 +71,21 @@ def main(argv=None):
     ]).returncode
 
 
-JAYWALK_ID = 'CH32V203G6-Adafruit-DAP-UART-v1'
+# The two Metros share a UF2 family, but have different CDC and bootloader IDs.
+USB_DEVICES = {
+    'CH32V203G6-Adafruit-DAP-UART-v1': 'VID_239A&PID_8189',
+    'Metro-CH32V407-RevA': 'VID_239A&PID_817D',
+    'Metro-CH32V467-RevA': 'VID_239A&PID_817F',
+}
 
 
-def jaywalk_serial(port):
-    """Find the USB parent of a Jaywalk CDC port, even after Arduino closed it."""
+def usb_serial(port, device_id):
+    """Find the USB parent of the selected CDC port after Arduino closed it."""
     import winreg
 
     # Windows retains the CDC interface and its parent under the same ContainerID
     # while the board re-enumerates. No second port open or pyserial is needed.
-    device = r'SYSTEM\CurrentControlSet\Enum\USB\VID_239A&PID_8189'
+    device = rf'SYSTEM\CurrentControlSet\Enum\USB\{device_id}'
 
     def instances(suffix):
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, device + suffix) as root:
@@ -99,7 +104,7 @@ def jaywalk_serial(port):
     containers = {cid for name, cid in instances('&MI_00') if name == port.upper()}
     serials = [uid for uid, cid in instances('') if cid in containers]
     if len(serials) != 1:
-        raise ValueError(f'Cannot identify a unique Jaywalk on {port}')
+        raise ValueError(f'Cannot identify a unique {device_id} device on {port}')
     return serials[0]
 
 
@@ -118,18 +123,18 @@ def drive_serial(volume):
     return None
 
 
-def wait_for_jaywalk(port):
-    serial = jaywalk_serial(port)
+def wait_for_board(port, board_id):
+    serial = usb_serial(port, USB_DEVICES[board_id])
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         matches = [drive for drive in removable_drives()
-                   if drive_serial(drive) == serial and matches_board(drive, JAYWALK_ID)]
+                   if drive_serial(drive) == serial and matches_board(drive, board_id)]
         if len(matches) == 1:
             return str(matches[0])
         if matches:
-            raise ValueError(f'Multiple DAPBOOT drives match {port}')
+            raise ValueError(f'Multiple {board_id} drives match {port}')
         time.sleep(0.2)
-    raise ValueError(f'Timed out waiting for DAPBOOT on {port}')
+    raise ValueError(f'Timed out waiting for {board_id} on {port}')
 
 
 if __name__ == '__main__':

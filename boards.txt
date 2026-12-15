@@ -1371,6 +1371,8 @@ CH32V4x7_BOARDS.menu.compatibility.enabled.build.flags.compatibility=-DENSURE_CO
 CH32V4x7_BOARDS.menu.upload_method.uf2=TinyUF2 (USB drive)
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool=uf2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool.default=uf2
+CH32V4x7_BOARDS.menu.upload_method.uf2.upload.use_1200bps_touch.windows=true
+CH32V4x7_BOARDS.menu.upload_method.uf2.upload.wait_for_upload_port=false
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.protocol=
 CH32V4x7_BOARDS.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
 
@@ -1379,12 +1381,14 @@ CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407=Adafruit Metro CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.board=ADAFRUIT_METRO_CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.chip=CH32V407
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.pid=0x817D
+CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V407.build.uf2_board_id=Metro-CH32V407-RevA
 
 
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467=Adafruit Metro CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.board=ADAFRUIT_METRO_CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.chip=CH32V467
 CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.pid=0x817F
+CH32V4x7_BOARDS.menu.pnum.ADAFRUIT_METRO_CH32V467.build.uf2_board_id=Metro-CH32V467-RevA
 
 
 ##############################################################################
@@ -1466,6 +1470,7 @@ adafruit_jaywalk.menu.upload_method.uf2.build.flash_offset=0x6000
 adafruit_jaywalk.menu.upload_method.uf2.upload.maximum_size=204800
 adafruit_jaywalk.menu.upload_method.uf2.build.uf2_family=0x699b62ec
 adafruit_jaywalk.menu.upload_method.uf2.build.preferred_out_format=uf2
+adafruit_jaywalk.menu.upload_method.uf2.build.uf2_board_id=CH32V203G6-Adafruit-DAP-UART-v1
 adafruit_jaywalk.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
 
 

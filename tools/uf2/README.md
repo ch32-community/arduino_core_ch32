@@ -61,11 +61,11 @@ install neither board definitions nor a bootloader.
 
 ## Export and upload
 
-On Windows with **Adafruit Jaywalk** and **TinyUF2**, select Jaywalk's COM
-port and click Upload. Arduino touches the port at 1200 baud. The uploader
-waits up to ten seconds for DAPBOOT with the same USB serial number and
-Board-ID. The running sketch needs USB CDC with 1200-baud bootloader support
-(Adafruit TinyUSB Library 3.8.3 or later).
+On Windows, select the COM port for your Adafruit Jaywalk, Metro CH32V407 or
+Metro CH32V467 and click **Upload** with **TinyUF2** selected. Arduino touches
+the port at 1200 baud. The uploader waits up to ten seconds for a drive with
+the matching USB serial number and Board-ID. The running sketch needs USB CDC
+with 1200-baud bootloader support (Adafruit TinyUSB Library 3.8.3 or later).
 
 For an opted-in board, compiling produces `.uf2` alongside `.bin` and `.hex`.
 The `build.preferred_out_format` setting selects UF2 for Export Compiled Binary.
