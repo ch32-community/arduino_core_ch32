@@ -36,8 +36,12 @@ void IWatchdogClass::set(uint32_t timeout, uint32_t window)
     timeout = IWDG_TIMEOUT_MAX;
   }
 
-  // LSI ticks in the timeout, then the smallest prescaler (4, 8, ... 256) that fits 12 bits
-  uint64_t ticks = ((uint64_t)timeout * IWDG_LSI_HZ) / 1000000ULL;
+  // LSI ticks in the timeout, then the smallest prescaler (4, 8, ... 256) that fits 12 bits.
+  // timeout * LSI / 1e6 in 32 bits (a 64-bit divide is a >1 KB library call on the
+  // rv32ec parts): split timeout into ms and us. ms * LSI <= IWDG_TIMEOUT_MAX / 1000 * LSI
+  // = 256 * 4096 * 1000 < 2^32 on every series, and the result is within one tick.
+  uint32_t ms = timeout / 1000, us = timeout % 1000;
+  uint32_t ticks = (ms * IWDG_LSI_HZ + (us * IWDG_LSI_HZ) / 1000) / 1000;
   uint8_t code = 0;
   uint32_t div = 4;
   while (ticks / div > 4096 && code < 6) {
