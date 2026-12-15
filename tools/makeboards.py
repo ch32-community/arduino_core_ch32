@@ -446,6 +446,8 @@ def jaywalk_board():
     # the full flash at address zero for factory provisioning and recovery.
     menu = f'{name}.menu.upload_method.uf2'
     uf2 = [f'{menu}=TinyUF2 (USB drive)', f'{menu}.upload.tool=uf2', f'{menu}.upload.tool.default=uf2',
+           # TinyUF2 reappears as a disk. Let the uploader wait for it instead of a new COM port.
+           f'{menu}.upload.use_1200bps_touch.windows=true', f'{menu}.upload.wait_for_upload_port=false',
            f'{menu}.upload.protocol=', f'{menu}.build.board={variant}_UF2',
            f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
