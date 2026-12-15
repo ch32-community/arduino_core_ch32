@@ -52,25 +52,15 @@ uint32_t getCurrentMillis(void)
 #if defined(CH32V20x) || defined(CH32V30x) || defined(CH32V30x_C) || defined(CH32V4x7) || defined(CH32V00x) || defined(CH32X035) || defined(CH32L10x) || defined(CH32VM00X)
 
 /* SysTick ticks -> microseconds as (ticks * k) >> 20, k = (1000 << 20) / ticks
-   per ms. 32-bit only: the 64-bit multiply and divide used before are library
-   calls on chips without a hardware divider (about 20 us on the V003/V006).
-   k is computed once; ticks < ticks per ms, so ticks * k < 2^30. */
-static uint32_t us_tms, us_k;
-
-static inline uint32_t ticks_to_us(uint32_t ticks, uint32_t tms)
-{
-  if (tms != us_tms) {
-    us_k = 1048576000u / tms;
-    us_tms = tms;
-  }
-  return (ticks * us_k) >> 20;
-}
+   per ms. 32-bit only: a divide is a library call on chips without a hardware
+   divider (V003/V006). systick_init() sets k once, as it is the only writer of
+   CMP; ticks < ticks per ms, so ticks * k < 2^30. */
+uint32_t systick_us_k;
 
 uint32_t getCurrentMicros(void)
 {
   /* low words of CNT/CMP (64-bit registers on V20x/V30x/X035/L10x) */
   __IO uint32_t *cnt = (__IO uint32_t *)&SysTick->CNT;
-  uint32_t tms = *(__IO uint32_t *)&SysTick->CMP + 1;
   uint32_t m, u, wrapped;
 
   /* SysTick restarts at CMP and sets SR bit 0; SysTick_Handler then adds the
@@ -87,7 +77,7 @@ uint32_t getCurrentMicros(void)
     u = *cnt;      /* read after the restart */
     m++;
   }
-  return m * 1000 + ticks_to_us(u, tms);
+  return m * 1000 + ((u * systick_us_k) >> 20);
 }
 
 

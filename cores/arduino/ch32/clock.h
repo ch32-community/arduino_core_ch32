@@ -30,6 +30,9 @@ WEAK uint32_t GetTick(void);
 //extern uint64_t GetTick(void);
 uint32_t getCurrentMillis(void);
 uint32_t getCurrentMicros(void);
+#ifndef CH32V10x
+extern uint32_t systick_us_k;  /* set by systick_init(), used by getCurrentMicros() */
+#endif
 
 // void configIPClock(void);
 // void enableClock(sourceClock_t source);
