@@ -442,12 +442,12 @@ def jaywalk_board():
         'upload.maximum_size': 224 * 1024, 'upload.maximum_data_size': 10 * 1024,
     }
     base = ['#' * 78, '## Adafruit Jaywalk', ''] + [f'{name}.{k}={v}' for k, v in settings.items()]
-    # Default to the installed 24 KiB TinyUF2 bootloader. The WCH tools use
+    # Default to the installed 16 KiB TinyUF2 bootloader. The WCH tools use
     # the full flash at address zero for factory provisioning and recovery.
     menu = f'{name}.menu.upload_method.uf2'
     uf2 = [f'{menu}=TinyUF2 (USB drive)', f'{menu}.upload.tool=uf2', f'{menu}.upload.tool.default=uf2',
            f'{menu}.upload.protocol=', f'{menu}.build.board={variant}_UF2',
-           f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
+           f'{menu}.build.flash_offset=0x4000', f'{menu}.upload.maximum_size={208 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
            f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}']
     return [base, opt(name, {}), dbg(name, {}), compatibility(name, {}), uf2, upload(name, {})]
