@@ -21,15 +21,32 @@ def removable_drives():
             yield Path(root)
 
 
-def matches_board(volume, board_id):
-    try:
-        with (volume / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
-            for line in info:
-                if line.startswith('Board-ID:'):
-                    return line.partition(':')[2].strip() == board_id
-    except (OSError, UnicodeError):
-        pass
-    return False
+def wait_for_volume(board_id, drives):
+    """Windows can list a drive before INFO_UF2.TXT is readable."""
+    deadline = time.monotonic() + 10
+    while True:
+        matches = []
+        details = []
+        for drive in drives():
+            try:
+                with (drive / 'INFO_UF2.TXT').open(encoding='utf-8') as info:
+                    found = next((line.partition(':')[2].strip() for line in info
+                                  if line.startswith('Board-ID:')), None)
+            except (OSError, UnicodeError) as error:
+                details.append(f'{drive} {error}')
+                continue
+            if found == board_id:
+                matches.append(drive)
+            else:
+                details.append(f'{drive} Board-ID {found or "missing"}')
+        if len(matches) == 1:
+            return str(matches[0])
+        if matches:
+            raise ValueError(f'Multiple drives match {board_id}. Connect only one matching board')
+        if time.monotonic() >= deadline:
+            reason = '; '.join(details) or 'no candidate drives detected'
+            raise ValueError(f'Timed out waiting for {board_id}. Checked: {reason}')
+        time.sleep(0.2)
 
 
 def main(argv=None):
@@ -125,16 +142,11 @@ def drive_serial(volume):
 
 def wait_for_board(port, board_id):
     serial = usb_serial(port, USB_DEVICES[board_id])
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        matches = [drive for drive in removable_drives()
-                   if drive_serial(drive) == serial and matches_board(drive, board_id)]
-        if len(matches) == 1:
-            return str(matches[0])
-        if matches:
-            raise ValueError(f'Multiple {board_id} drives match {port}')
-        time.sleep(0.2)
-    raise ValueError(f'Timed out waiting for {board_id} on {port}')
+
+    def selected_drives():
+        return (drive for drive in removable_drives() if drive_serial(drive) == serial)
+
+    return wait_for_volume(board_id, selected_drives)
 
 
 if __name__ == '__main__':
