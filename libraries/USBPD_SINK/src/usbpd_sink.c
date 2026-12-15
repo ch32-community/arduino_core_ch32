@@ -20,8 +20,10 @@ static pd_control_t  pdControl_g =
     .cc2_ConnectTimes = 0,
 };
 
-FixedSourceCap_t fixedSourceCap[5];
-PPSSourceCap_t   ppsSourceCap[2];
+// fixedSourceCap is indexed by PDO position, ppsSourceCap holds the PPS APDOs
+// in order (cc_SourcePPSNum entries); both must fit a full 7-PDO message
+FixedSourceCap_t fixedSourceCap[USBPD_MAX_SOURCE_CAPABILITIES];
+PPSSourceCap_t   ppsSourceCap[USBPD_MAX_SOURCE_CAPABILITIES];
 
 
 __attribute__ ((aligned(4))) uint8_t usbpdRxBuffer[34];       // PD receive buffer 
@@ -103,7 +105,7 @@ bool usbpd_sink_set_request_fixed_voltage(Request_voltage_t requestVoltage)
             break;
     }
     // pdControl_g.cc_LastSetPDONum = pdControl_g.cc_SetPDONum;
-    for(uint8_t i=0; i<5; i++)
+    for(uint8_t i=0; i<pdControl_g.cc_SourcePDONum; i++)
     {
         if(pdControl_g.cc_FixedSourceCap[i].Voltage == targetVoltage)
         { 
@@ -270,9 +272,14 @@ void usbpd_sink_pdo_analyse(uint8_t* pdoData, pd_control_t* pdControl)
     USBPD_PDO_t test;
     pdControl->cc_SourcePPSNum = 0;
 
+    // cc_SourcePDONum comes from the 3-bit object count, so i < 7 always fits
     for(uint8_t i=0; i<pdControl->cc_SourcePDONum; i++)
-    { 
+    {
         test.d32 = *(uint32_t*)(&pdoData[i*4]);
+        // Only fixed PDOs fill their slot; clear it so a PPS, battery or variable
+        // PDO (or the previous source's PDO) never matches a voltage request
+        pdControl->cc_FixedSourceCap[i].Current = 0;
+        pdControl->cc_FixedSourceCap[i].Voltage = 0;
         if((test.SourcePPSPDO.AugmentedPowerDataObject==3u) && (test.SourcePPSPDO.SPRprogrammablePowerSupply==0)) //PPS
         {
             pdControl->cc_PPSSourceCap[pdControl->cc_SourcePPSNum].MaxVoltage = POWER_DECODE_100MV(test.SourcePPSPDO.MaxVoltageIn100mVincrements);
@@ -280,7 +287,7 @@ void usbpd_sink_pdo_analyse(uint8_t* pdoData, pd_control_t* pdControl)
             pdControl->cc_PPSSourceCap[pdControl->cc_SourcePPSNum].Current = POWER_DECODE_50MA(test.SourcePPSPDO.MaxCurrentIn50mAincrements);
             pdControl->cc_SourcePPSNum++;
         }
-        else // fixed
+        else if(test.SourceFixedPDO.FixedSupply == 0u) // fixed
         {
             pdControl->cc_FixedSourceCap[i].Current = POWER_DECODE_10MA(test.SourceFixedPDO.MaxCurrentIn10mAunits);
             pdControl->cc_FixedSourceCap[i].Voltage = POWER_DECODE_50MV(test.SourceFixedPDO.VoltageIn50mVunits);
