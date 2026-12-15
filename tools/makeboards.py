@@ -450,6 +450,8 @@ def jaywalk_board():
            f'{menu}.build.flash_offset=0x6000', f'{menu}.upload.maximum_size={200 * 1024}',
            f'{menu}.build.uf2_family=0x699b62ec', f'{menu}.build.preferred_out_format=uf2',
            f'{menu}.recipe.objcopy.uf2.pattern={{tools.uf2.convert.pattern}}']
+    uf2.append(f'{menu}.build.flags.ldflags={settings["build.flags.ldflags"]} '
+               '"-Wl,--section-ordering-file={build.variant.path}/usb_fast.ld"')
     return [base, opt(name, {}), dbg(name, {}), compatibility(name, {}), uf2, upload(name, {})]
 
 
