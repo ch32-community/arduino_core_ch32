@@ -1,4 +1,4 @@
-/* The D6 has 32 KiB of zero-wait flash. Only 8 KiB remain above TinyUF2.
+/* TinyUF2 and the application share the first 32 KiB of zero-wait flash.
  * Place the USB IRQ, queue and control transfers before ordinary sketch code
  * so back-to-back EP0 requests do not overrun the CH32 handshake workaround.
  * Keep the NeoPixel timing loop in the same region when it is linked. */
