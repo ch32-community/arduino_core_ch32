@@ -61,7 +61,7 @@ Then install **CH32 Community Core (BETA)** from the Boards Manager. It installs
 **Adafruit Jaywalk (CH32V203G6)** uses the 96 MHz internal clock and USB device
 peripheral. Select **Adafruit Jaywalk**, double-click RESET to mount **DAPBOOT**,
 then select that drive and upload with **TinyUF2 (USB drive)**. This leaves
-the first 24 KiB of flash for the bootloader. **WCH-ISP** and **WCH-SWD** build
+the first 16 KiB of flash for the bootloader. **WCH-ISP** and **WCH-SWD** build
 a factory image starting at address zero and can overwrite the bootloader.
 
 ### Quick test

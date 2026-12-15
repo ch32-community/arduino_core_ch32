@@ -15,7 +15,7 @@ class JaywalkLayoutTest(unittest.TestCase):
         sketch = Path(REPO_ROOT, 'ci', 'miscellaneous', 'SimpleSerialRead')
         with local_core_build() as core:
             env = dict(os.environ, ARDUINO_DIRECTORIES_USER=core['sketchbook'])
-            for method, origin in [('uf2', 0x6000), ('swdMethod', 0), ('ispMethod', 0)]:
+            for method, origin in [('uf2', 0x4000), ('swdMethod', 0), ('ispMethod', 0)]:
                 with self.subTest(method=method):
                     build = Path(core['sketchbook'], 'build', method)
                     fqbn = 'local:ch32v:adafruit_jaywalk'
@@ -36,7 +36,7 @@ class JaywalkLayoutTest(unittest.TestCase):
 
     def check_uf2(self, image, binary, origin):
         self.assertGreater(len(binary), 0)
-        self.assertLessEqual(len(binary), 200 * 1024)
+        self.assertLessEqual(len(binary), 208 * 1024)
         blocks = (len(binary) + 255) // 256
         self.assertEqual(len(image), blocks * 512)
         for index in range(blocks):
