@@ -54,7 +54,7 @@ static void canPins(uint8_t pins)
     GPIO_PinRemapConfig(GPIO_Remap2_CAN1, ENABLE);
   }
 
-  GPIO_InitTypeDef g = {0};
+  GPIO_InitTypeDef g = {};
   g.GPIO_Speed = CAN_GPIO_SPEED;
   g.GPIO_Pin = map[pins].tx;
   g.GPIO_Mode = GPIO_Mode_AF_PP;
@@ -79,7 +79,7 @@ int CANClass::init(uint8_t mode)
 
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_CAN1, ENABLE);
 
-  CAN_InitTypeDef init = {0};
+  CAN_InitTypeDef init = {};
   init.CAN_TTCM = DISABLE;
   init.CAN_ABOM = ENABLE;       // leave bus-off by itself
   init.CAN_AWUM = DISABLE;
@@ -126,7 +126,7 @@ void CANClass::end()
 
 static void setFilter(uint32_t idReg, uint32_t maskReg)
 {
-  CAN_FilterInitTypeDef f = {0};
+  CAN_FilterInitTypeDef f = {};
   f.CAN_FilterNumber = 0;
   f.CAN_FilterMode = CAN_FilterMode_IdMask;
   f.CAN_FilterScale = CAN_FilterScale_32bit;
@@ -210,7 +210,7 @@ int CANClass::endPacket()
   }
   _txStarted = false;
 
-  CanTxMsg m = {0};
+  CanTxMsg m = {};
   if (_txExtended) {
     m.ExtId = _txId;
     m.IDE = CAN_Id_Extended;
