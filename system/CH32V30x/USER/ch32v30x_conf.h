@@ -36,6 +36,7 @@
 #include "ch32v30x_it.h"
 #include "ch32v30x_misc.h"
 #include "ch32v30x_opa.h"
+#include "ch32v30x_rng.h"     /* TRNG library (V305/V307); like ch32v4x7_conf.h */
 
 #endif /* __CH32V30x_CONF_H */
 
