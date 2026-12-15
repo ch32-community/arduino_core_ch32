@@ -26,7 +26,7 @@ void setup() {
 void loop() {
   struct tm t;
   Rtc.getTime(&t);
-  char buf[32];
+  char buf[80];   // room for any int in every field, so -Wformat-truncation stays quiet
   snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d",
            t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
   Serial.println(buf);
