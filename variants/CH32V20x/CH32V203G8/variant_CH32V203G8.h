@@ -19,7 +19,14 @@
 #define                         I2C_MODULE_ENABLED
 #define                         TIM_MODULE_ENABLED
 
-/* CH32V203G8 Pins */
+/* CH32V203G8R6 Pins (QSOP28, datasheet V3.0 table 3-1-2)
+ * Three pads each carry two GPIOs: drive only one of the pair and leave
+ * the other as an input.
+ *   pin 1:  PA14 (SWCLK) + PB5
+ *   pin 20: PB1 + PB12
+ *   pin 28: PA13 (SWDIO) + PA12
+ * Not bonded out: PA15, PB2-PB4, PB9, PC13-PC15, PD0/PD1 (no HSE crystal).
+ */
 #define PA0                     PIN_A0
 #define PA1                     PIN_A1
 #define PA2                     PIN_A2
@@ -35,28 +42,18 @@
 #define PA12                    12
 #define PA13                    13
 #define PA14                    14
-#define PA15                    15
 #define PB0                     PIN_A8
 #define PB1                     PIN_A9
-#define PB2                     18
-#define PB3                     19
-#define PB4                     20
-#define PB5                     21
-#define PB6                     22
-#define PB7                     23
-#define PB8                     24
-#define PB9                     25
-#define PB10                    26
-#define PB11                    27
-#define PB12                    28
-#define PB13                    29
-#define PB14                    30
-#define PB15                    31
-#define PC13                    32
-#define PC14                    33
-#define PC15                    34
-#define PD0                     35
-#define PD1                     36
+#define PB5                     17
+#define PB6                     18
+#define PB7                     19
+#define PB8                     20
+#define PB10                    21
+#define PB11                    22
+#define PB12                    23
+#define PB13                    24
+#define PB14                    25
+#define PB15                    26
 
 // Alternate pins number
 #define PA0_ALT1                (PA0  | ALT1)
@@ -71,16 +68,14 @@
 #define PA9_ALT1                (PA9  | ALT1)
 #define PA10_ALT1               (PA10 | ALT1)
 #define PA11_ALT1               (PA11 | ALT1)
-#define PA15_ALT1               (PA15 | ALT1)
 #define PB0_ALT1                (PB0  | ALT1)
 #define PB0_ALT2                (PB0  | ALT2)
 #define PB1_ALT1                (PB1  | ALT1)
 #define PB1_ALT2                (PB1  | ALT2)
-#define PB3_ALT1                (PB3  | ALT1)
 #define PB10_ALT1               (PB10 | ALT1)
 #define PB11_ALT1               (PB11 | ALT1)
 
-#define NUM_DIGITAL_PINS        24
+#define NUM_DIGITAL_PINS        27
 #define NUM_ANALOG_INPUTS       10
 // #define ADC_CTLR_ADCAL          
 #define ADC_RESOLUTION          12
@@ -103,7 +98,7 @@
   #define PIN_SPI_SS            PA4
 #endif
 #ifndef PIN_SPI_SS1
-  #define PIN_SPI_SS1           PA15
+  #define PIN_SPI_SS1           PNUM_NOT_DEFINED
 #endif
 #ifndef PIN_SPI_SS2
   #define PIN_SPI_SS2           PNUM_NOT_DEFINED
@@ -141,12 +136,14 @@
 
 
 // UART Definitions
-// CH32V203: Serial3/4 only on C8/RB, F6 has only Serial2
-// CH32V203G8 (QSOP28): only USART1/USART2
-//    RX: PA10=RX1, PA3=RX2, PB11=RX3, PB1=RX4
-//    TX: PA9=TX1, PA2=TX2, PB10=TX3, PB0=TX4
+// CH32V203G8R6 (QSOP28): 2xUSART
+//    USART1: RX PA10, TX PA9 (remap: RX PB7, TX PB6)
+//    USART2: RX PA3,  TX PA2
 #ifndef BOARD_DEFAULT_SERIAL
   #define BOARD_DEFAULT_SERIAL 1
+#endif
+#if (defined(SERIAL_UART_INSTANCE) && SERIAL_UART_INSTANCE>2)
+  #error "CH32V203G8 only supports Serial1 and Serial2"
 #endif
 
 // Default pins for each hardware serial port.
