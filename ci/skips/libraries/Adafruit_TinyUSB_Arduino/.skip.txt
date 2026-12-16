@@ -7,3 +7,6 @@ CH32VM00X
 CH32V10x
 CH32L10x
 CH32X035
+
+# The CH32V407VET6 EVT board definition has no USB stack yet: Serial is USART1 (WCH-Link).
+CH32V4x7-CH32V407VET6

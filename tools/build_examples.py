@@ -48,6 +48,7 @@ all_boards = [
      {'build.chip': 'CH32V30x'}],  # D8
     ['CH32V4x7-ADAFRUIT_METRO_CH32V407', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V407', 'CH32V4x7'],
     ['CH32V4x7-ADAFRUIT_METRO_CH32V467', 'local:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH32V467', 'CH32V4x7'],
+    ['CH32V4x7-CH32V407VET6', 'local:ch32v:CH32V4x7_EVT', 'CH32V4x7'],  # WCH EVT, no bootloader
     ['CH32X035' , 'local:ch32v:CH32X035_EVT' ],
 ]
 
