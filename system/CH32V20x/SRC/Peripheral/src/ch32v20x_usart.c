@@ -154,13 +154,31 @@ void USART_Init(USART_TypeDef *USARTx, USART_InitTypeDef *USART_InitStruct)
 
     fractionaldivider = integerdivider - (100 * (tmpreg >> 4));
 
+    /* WCH SDK V1.0.1: a fraction that rounds up to a whole step carries
+     * into the mantissa instead of being masked to 0. */
     if((USARTx->CTLR1 & CTLR1_OVER8_Set) != 0)
     {
-        tmpreg |= ((((fractionaldivider * 8) + 50) / 100)) & ((uint8_t)0x07);
+        fractionaldivider = (((fractionaldivider * 8) + 50) / 100);
+        if(fractionaldivider > 0x7)
+        {
+            tmpreg += 1 << 4;
+        }
+        else
+        {
+            tmpreg |= fractionaldivider & ((uint8_t)0x07);
+        }
     }
     else
     {
-        tmpreg |= ((((fractionaldivider * 16) + 50) / 100)) & ((uint8_t)0x0F);
+        fractionaldivider = (((fractionaldivider * 16) + 50) / 100);
+        if(fractionaldivider > 0xF)
+        {
+            tmpreg += 1 << 4;
+        }
+        else
+        {
+            tmpreg |= fractionaldivider & ((uint8_t)0x0F);
+        }
     }
 
     USARTx->BRR = (uint16_t)tmpreg;
