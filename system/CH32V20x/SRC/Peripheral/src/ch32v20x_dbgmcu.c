@@ -20,7 +20,9 @@
  */
 uint32_t DBGMCU_GetREVID(void)
 {
-    return ((*(uint32_t *)0x1FFFF704) >> 16);
+    /* WCH SDK V1.0.1: revision in the low half-word (0x1FFFF704 reads e.g.
+     * 0x20310500 on a CH32V203C8: device 0x2031, revision 0x0500). */
+    return ((*(uint32_t *)0x1FFFF704) & IDCODE_DEVID_MASK);
 }
 
 /*********************************************************************
@@ -32,7 +34,8 @@ uint32_t DBGMCU_GetREVID(void)
  */
 uint32_t DBGMCU_GetDEVID(void)
 {
-    return ((*(uint32_t *)0x1FFFF704) & IDCODE_DEVID_MASK);
+    /* WCH SDK V1.0.1: device in the high half-word. */
+    return ((*(uint32_t *)0x1FFFF704) >> 16);
 }
 
 /*********************************************************************
