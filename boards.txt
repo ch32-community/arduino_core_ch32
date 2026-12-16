@@ -1421,7 +1421,21 @@ CH32V4x7_EVT.menu.xserial.serial2=Serial=Serial2
 CH32V4x7_EVT.menu.xserial.serial2.build.serial_flags=-DSERIAL_UART_INSTANCE=2
 CH32V4x7_EVT.menu.xserial.serial3=Serial=Serial3
 CH32V4x7_EVT.menu.xserial.serial3.build.serial_flags=-DSERIAL_UART_INSTANCE=3
-CH32V4x7_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial3)
+CH32V4x7_EVT.menu.xserial.serial4=Serial=Serial4
+CH32V4x7_EVT.menu.xserial.serial4.build.serial_flags=-DSERIAL_UART_INSTANCE=4
+CH32V4x7_EVT.menu.xserial.serial5=Serial=Serial5
+CH32V4x7_EVT.menu.xserial.serial5.build.serial_flags=-DSERIAL_UART_INSTANCE=5
+CH32V4x7_EVT.menu.xserial.serial6=Serial=Serial6
+CH32V4x7_EVT.menu.xserial.serial6.build.serial_flags=-DSERIAL_UART_INSTANCE=6
+CH32V4x7_EVT.menu.xserial.serial7=Serial=Serial7
+CH32V4x7_EVT.menu.xserial.serial7.build.serial_flags=-DSERIAL_UART_INSTANCE=7
+CH32V4x7_EVT.menu.xserial.serial8=Serial=Serial8
+CH32V4x7_EVT.menu.xserial.serial8.build.serial_flags=-DSERIAL_UART_INSTANCE=8
+CH32V4x7_EVT.menu.xserial.serial9=Serial=Serial9 (PB1/PB2, PB2 is BOOT1)
+CH32V4x7_EVT.menu.xserial.serial9.build.serial_flags=-DSERIAL_UART_INSTANCE=9
+CH32V4x7_EVT.menu.xserial.serial10=Serial=Serial10
+CH32V4x7_EVT.menu.xserial.serial10.build.serial_flags=-DSERIAL_UART_INSTANCE=10
+CH32V4x7_EVT.menu.xserial.serialMulti=Multiple (Serial1-Serial10)
 CH32V4x7_EVT.menu.xserial.serialMulti.build.serial_flags=-DSERIAL_UART_ENABLE_ALL=1
 CH32V4x7_EVT.menu.xserial.none=No Serial (smallest sketch)
 CH32V4x7_EVT.menu.xserial.none.build.serial_flags=-DHWSERIAL_NONE
