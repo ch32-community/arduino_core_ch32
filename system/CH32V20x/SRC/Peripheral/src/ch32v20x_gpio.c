@@ -580,7 +580,7 @@ void GPIO_PinRemapConfig(uint32_t GPIO_Remap, FunctionalState NewState)
         }
         else /* [31:0] 1bit */
         {
-            tmpreg &= ~(tmp << ((GPIO_Remap >> 0x15) * 0x10));
+            tmpreg &= ~(tmp << (((GPIO_Remap & 0x7FFFFFFF) >> 0x15) * 0x10));
         }
     }
     else
@@ -598,7 +598,7 @@ void GPIO_PinRemapConfig(uint32_t GPIO_Remap, FunctionalState NewState)
         }
         else /* [31:0] 1bit */
         {
-            tmpreg &= ~(tmp << ((GPIO_Remap >> 0x15) * 0x10));
+            tmpreg &= ~(tmp << (((GPIO_Remap & 0x7FFFFFFF) >> 0x15) * 0x10));
             tmpreg |= ~DBGAFR_SWJCFG_MASK;
         }
     }
@@ -606,7 +606,7 @@ void GPIO_PinRemapConfig(uint32_t GPIO_Remap, FunctionalState NewState)
     /* Set bit */
     if(NewState != DISABLE)
     {
-        tmpreg |= (tmp << ((GPIO_Remap >> 0x15) * 0x10));
+        tmpreg |= (tmp << (((GPIO_Remap & 0x7FFFFFFF) >> 0x15) * 0x10));
     }
 
     if((GPIO_Remap & 0x80000000) == 0x80000000)
@@ -635,13 +635,9 @@ void GPIO_EXTILineConfig(uint8_t GPIO_PortSource, uint8_t GPIO_PinSource)
 {
     uint32_t tmp = 0x00;
 
-#if defined (CH32V20x_D6)
-        if((GPIO_PortSource == GPIO_PortSourceGPIOC) && MCU_Version){
-            GPIO_PinSource -= 13;
-        }
-
-#endif
-
+    /* WCH SDK V1.0.1: no port C pin offset for early D6 silicon here. EXTI
+     * lines follow the pin number (PC13 -> EXTI13); only the GPIO register
+     * accesses in GPIO_Init()/GPIO_*Bits() use the MCU_Version offset. */
     tmp = ((uint32_t)0x0F) << (0x04 * (GPIO_PinSource & (uint8_t)0x03));
     AFIO->EXTICR[GPIO_PinSource >> 0x02] &= ~tmp;
     AFIO->EXTICR[GPIO_PinSource >> 0x02] |= (((uint32_t)GPIO_PortSource) << (0x04 * (GPIO_PinSource & (uint8_t)0x03)));
