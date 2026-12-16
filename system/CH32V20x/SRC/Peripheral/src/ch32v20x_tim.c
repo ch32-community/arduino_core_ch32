@@ -1526,8 +1526,16 @@ void TIM_CCxCmd(TIM_TypeDef *TIMx, uint16_t TIM_Channel, uint16_t TIM_CCx)
     uint16_t tmp = 0;
 
     tmp = CCER_CCE_Set << TIM_Channel;
-    TIMx->CCER &= (uint16_t)~tmp;
-    TIMx->CCER |= (uint16_t)(TIM_CCx << TIM_Channel);
+    /* WCH SDK V1.0.1: clear or set, so enabling an active channel does not
+     * switch its output off for a moment. */
+    if(TIM_CCx == TIM_CCx_Disable)
+    {
+        TIMx->CCER &= (uint16_t)~tmp;
+    }
+    else
+    {
+        TIMx->CCER |= (uint16_t)(TIM_CCx << TIM_Channel);
+    }
 }
 
 /*********************************************************************
@@ -1551,8 +1559,16 @@ void TIM_CCxNCmd(TIM_TypeDef *TIMx, uint16_t TIM_Channel, uint16_t TIM_CCxN)
     uint16_t tmp = 0;
 
     tmp = CCER_CCNE_Set << TIM_Channel;
-    TIMx->CCER &= (uint16_t)~tmp;
-    TIMx->CCER |= (uint16_t)(TIM_CCxN << TIM_Channel);
+    /* WCH SDK V1.0.1: clear or set, so enabling an active channel does not
+     * switch its output off for a moment. */
+    if(TIM_CCxN == TIM_CCxN_Disable)
+    {
+        TIMx->CCER &= (uint16_t)~tmp;
+    }
+    else
+    {
+        TIMx->CCER |= (uint16_t)(TIM_CCxN << TIM_Channel);
+    }
 }
 
 /*********************************************************************
