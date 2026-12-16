@@ -167,9 +167,8 @@
 #ifndef BOARD_DEFAULT_SERIAL
   #define BOARD_DEFAULT_SERIAL 1
 #endif
-#if (defined(SERIAL_UART_INSTANCE) && SERIAL_UART_INSTANCE>3)
-  #error "CH32V407VET6 EVT: only Serial1, Serial2 and Serial3 are supported so far"
-#endif
+// USART2-10 default pins below; USART1-6, 9 and 10 can also be remapped (PeripheralPins.c),
+// e.g. Serial5.setTx(PE8); Serial5.setRx(PE9); before Serial5.begin().
 #ifndef PIN_SERIAL1_RX
   #define PIN_SERIAL1_RX     PA10  /* USART1 default RX pin */
 #endif
@@ -187,6 +186,48 @@
 #endif
 #ifndef PIN_SERIAL3_TX
   #define PIN_SERIAL3_TX     PB10  /* USART3 default TX pin */
+#endif
+#ifndef PIN_SERIAL4_RX
+  #define PIN_SERIAL4_RX     PC11  /* USART4 default RX pin */
+#endif
+#ifndef PIN_SERIAL4_TX
+  #define PIN_SERIAL4_TX     PC10  /* USART4 default TX pin */
+#endif
+#ifndef PIN_SERIAL5_RX
+  #define PIN_SERIAL5_RX     PD2   /* USART5 default RX pin */
+#endif
+#ifndef PIN_SERIAL5_TX
+  #define PIN_SERIAL5_TX     PC12  /* USART5 default TX pin */
+#endif
+#ifndef PIN_SERIAL6_RX
+  #define PIN_SERIAL6_RX     PC1   /* USART6 default RX pin */
+#endif
+#ifndef PIN_SERIAL6_TX
+  #define PIN_SERIAL6_TX     PC0   /* USART6 default TX pin */
+#endif
+#ifndef PIN_SERIAL7_RX
+  #define PIN_SERIAL7_RX     PC3   /* USART7 default RX pin */
+#endif
+#ifndef PIN_SERIAL7_TX
+  #define PIN_SERIAL7_TX     PC2   /* USART7 default TX pin */
+#endif
+#ifndef PIN_SERIAL8_RX
+  #define PIN_SERIAL8_RX     PC5   /* USART8 default RX pin */
+#endif
+#ifndef PIN_SERIAL8_TX
+  #define PIN_SERIAL8_TX     PC4   /* USART8 default TX pin */
+#endif
+#ifndef PIN_SERIAL9_RX
+  #define PIN_SERIAL9_RX     PB2   /* USART9 default RX pin */
+#endif
+#ifndef PIN_SERIAL9_TX
+  #define PIN_SERIAL9_TX     PB1   /* USART9 default TX pin */
+#endif
+#ifndef PIN_SERIAL10_RX
+  #define PIN_SERIAL10_RX     PE1   /* USART10 default RX pin */
+#endif
+#ifndef PIN_SERIAL10_TX
+  #define PIN_SERIAL10_TX     PE0   /* USART10 default TX pin */
 #endif
 
 /*----------------------------------------------------------------------------

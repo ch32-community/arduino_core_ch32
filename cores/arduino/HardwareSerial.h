@@ -195,5 +195,11 @@ public:
 #if defined(HAVE_HWSERIAL8) && (defined(UART8) || defined(USART8))
   extern HardwareSerial Serial8;
 #endif
+#if defined(HAVE_HWSERIAL9) && (defined(UART9) || defined(USART9))
+  extern HardwareSerial Serial9;
+#endif
+#if defined(HAVE_HWSERIAL10) && (defined(UART10) || defined(USART10))
+  extern HardwareSerial Serial10;
+#endif
 
 #endif   // HardwareSerial_h

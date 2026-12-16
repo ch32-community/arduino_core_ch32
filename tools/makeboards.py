@@ -424,7 +424,7 @@ def make_boards_txt():
 def v4x7_evt_board():
     """WCH's CH32V407VET6 EVT board: the same V4x7 build as the Metro boards, but the
     whole flash from address 0 (no bootloader), WCH-LinkE / WCH-ISP upload and debug,
-    and Serial on USART1 (PA9/PA10, the WCH-Link serial port)."""
+    and Serial on USART1 (PA9/PA10, the WCH-Link serial port); Serial1-Serial10."""
     name = 'CH32V4x7_EVT'
     metro = uf2_board_list['CH32V4x7_BOARDS']
     mcu = mcu_list[metro['mcu']]
@@ -455,7 +455,7 @@ def v4x7_evt_board():
             f'{menu}.{mhz}MHz={mhz} MHz',
             f'{menu}.{mhz}MHz.build.f_cpu={mhz}000000',
             f'{menu}.{mhz}MHz.build.flags.clock={clock_flags(mhz)}')]
-    s = {'serial': uarts(3)}
+    s = {'serial': uarts(10, {9: 'PB1/PB2, PB2 is BOOT1'})}
     return [base, serial(name, s), upload(name, s), clock_menu,
             opt(name, s), dbg(name, s), compatibility(name, s), rtlib(name, s)]
 

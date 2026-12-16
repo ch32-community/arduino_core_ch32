@@ -86,6 +86,18 @@
         #define Serial Serial8
         // #define serialEvent serialEvent8
       #endif
+    #elif SERIAL_UART_INSTANCE == 9
+      #define ENABLE_HWSERIAL9
+      #if !defined(Serial)
+        #define Serial Serial9
+        // #define serialEvent serialEvent9
+      #endif
+    #elif SERIAL_UART_INSTANCE == 10
+      #define ENABLE_HWSERIAL10
+      #if !defined(Serial)
+        #define Serial Serial10
+        // #define serialEvent serialEvent10
+      #endif
     #else
       #if !defined(Serial)
         #warning "No generic 'Serial' defined!"
@@ -134,6 +146,16 @@
   #if defined(ENABLE_HWSERIAL8)
     #if defined(UART8_BASE)
       #define HAVE_HWSERIAL8
+    #endif
+  #endif
+  #if defined(ENABLE_HWSERIAL9)
+    #if defined(UART9_BASE)
+      #define HAVE_HWSERIAL9
+    #endif
+  #endif
+  #if defined(ENABLE_HWSERIAL10)
+    #if defined(UART10_BASE)
+      #define HAVE_HWSERIAL10
     #endif
   #endif
 
