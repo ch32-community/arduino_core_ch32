@@ -15,10 +15,12 @@ enum {
   AFIO_TIM3_DEFAULT,
   AFIO_TIM4_DEFAULT,
   AFIO_I2C1_PB8_PB9,
+  AFIO_I2C1_DEFAULT,     // I2C1 on PB6/PB7 (CH32V407VET6 EVT)
+  AFIO_SPI3_PC10_PC12,   // SPI3 remapped to PC10/PC11/PC12 (CH32V407VET6 EVT)
 };
 
 static inline void pinV32_DisconnectDebug(PinName pin) {
-  // Debug pads are not exposed by the Metro variant.
+  // Neither the Metro nor the CH32V407VET6 EVT variant lists the SWD pins (PA13/PA14).
   (void)pin;
 }
 
@@ -51,6 +53,12 @@ static inline void pin_SetV32AFPin(uint32_t afnum) {
     break;
   case AFIO_I2C1_PB8_PB9:
     GPIO_PinRemapConfig(GPIO_Remap_I2C1, ENABLE);
+    break;
+  case AFIO_I2C1_DEFAULT:
+    GPIO_PinRemapConfig(GPIO_Remap_I2C1, DISABLE);
+    break;
+  case AFIO_SPI3_PC10_PC12:
+    GPIO_PinRemapConfig(GPIO_Remap_SPI3, ENABLE);
     break;
   default:
     break;
