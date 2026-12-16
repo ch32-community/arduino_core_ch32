@@ -63,3 +63,35 @@
 #define RCC_APB2PeriphResetCmd RCC_PB2PeriphResetCmd
 #define RCC_AHBPeriphClockCmd RCC_HBPeriphClockCmd
 #define RCC_AHBPeriphResetCmd RCC_HBPeriphResetCmd
+
+// The core names ports 5-10 UART5-UART10 (V30x style); the V4x7 calls them USART5-USART10.
+#define UART5 USART5
+#define UART5_BASE USART5_BASE
+#define UART5_IRQn USART5_IRQn
+#define UART5_IRQHandler USART5_IRQHandler
+#define RCC_APB1Periph_UART5 RCC_PB1Periph_USART5
+#define UART6 USART6
+#define UART6_BASE USART6_BASE
+#define UART6_IRQn USART6_IRQn
+#define UART6_IRQHandler USART6_IRQHandler
+#define RCC_APB1Periph_UART6 RCC_PB1Periph_USART6
+#define UART7 USART7
+#define UART7_BASE USART7_BASE
+#define UART7_IRQn USART7_IRQn
+#define UART7_IRQHandler USART7_IRQHandler
+#define RCC_APB1Periph_UART7 RCC_PB1Periph_USART7
+#define UART8 USART8
+#define UART8_BASE USART8_BASE
+#define UART8_IRQn USART8_IRQn
+#define UART8_IRQHandler USART8_IRQHandler
+#define RCC_APB1Periph_UART8 RCC_PB1Periph_USART8
+#define UART9 USART9
+#define UART9_BASE USART9_BASE
+#define UART9_IRQn USART9_IRQn
+#define UART9_IRQHandler USART9_IRQHandler
+#define RCC_APB1Periph_UART9 RCC_PB1Periph_USART9
+#define UART10 USART10
+#define UART10_BASE USART10_BASE
+#define UART10_IRQn USART10_IRQn
+#define UART10_IRQHandler USART10_IRQHandler
+#define RCC_APB1Periph_UART10 RCC_PB1Periph_USART10

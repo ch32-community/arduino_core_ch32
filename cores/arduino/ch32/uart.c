@@ -58,7 +58,9 @@ extern "C" {
     (defined(UART5_BASE) && defined(ENABLE_HWSERIAL5)) || \
     (defined(UART6_BASE) && defined(ENABLE_HWSERIAL6)) || \
     (defined(UART7_BASE) && defined(ENABLE_HWSERIAL7)) || \
-    (defined(UART8_BASE) && defined(ENABLE_HWSERIAL8))
+    (defined(UART8_BASE) && defined(ENABLE_HWSERIAL8)) || \
+    (defined(UART9_BASE) && defined(ENABLE_HWSERIAL9)) || \
+    (defined(UART10_BASE) && defined(ENABLE_HWSERIAL10))
 #define UART_HAS_ENABLED_PORTS 1
 #else
 #define UART_HAS_ENABLED_PORTS 0    // defined when option No Serial is selected
@@ -93,6 +95,12 @@ typedef enum {
 #endif
 #if defined(UART8_BASE) && defined(ENABLE_HWSERIAL8)
   UART8_INDEX,
+#endif
+#if defined(UART9_BASE) && defined(ENABLE_HWSERIAL9)
+  UART9_INDEX,
+#endif
+#if defined(UART10_BASE) && defined(ENABLE_HWSERIAL10)
+  UART10_INDEX,
 #endif
   UART_NUM
 } uart_index_t;
@@ -282,6 +290,22 @@ void uart_init(serial_t *obj, uint32_t baudrate, uint32_t databits, uint32_t par
     obj->irq = UART8_IRQn;
   }
 #endif
+#if defined(UART9_BASE) && defined(ENABLE_HWSERIAL9)
+  else if (obj->uart == UART9) 
+  {
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_UART9, ENABLE);
+    obj->index = UART9_INDEX;
+    obj->irq = UART9_IRQn;
+  }
+#endif
+#if defined(UART10_BASE) && defined(ENABLE_HWSERIAL10)
+  else if (obj->uart == UART10) 
+  {
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_UART10, ENABLE);
+    obj->index = UART10_INDEX;
+    obj->irq = UART10_IRQn;
+  }
+#endif
 
   else {
     // The requested peripheral is not enabled in this build.
@@ -420,6 +444,18 @@ void uart_deinit(serial_t *obj)
     case UART8_INDEX:
       RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART8, ENABLE);
       RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART8, DISABLE);
+      break;
+#endif
+#if defined(UART9_BASE) && defined(ENABLE_HWSERIAL9)
+    case UART9_INDEX:
+      RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART9, ENABLE);
+      RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART9, DISABLE);
+      break;
+#endif
+#if defined(UART10_BASE) && defined(ENABLE_HWSERIAL10)
+    case UART10_INDEX:
+      RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART10, ENABLE);
+      RCC_APB1PeriphResetCmd(RCC_APB1Periph_UART10, DISABLE);
       break;
 #endif
   }

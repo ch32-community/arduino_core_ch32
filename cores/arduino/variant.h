@@ -54,6 +54,12 @@
     #if !defined(ENABLE_HWSERIAL8) && (defined(PIN_SERIAL8_RX) && defined(PIN_SERIAL8_TX))
         #define ENABLE_HWSERIAL8
     #endif
+    #if !defined(ENABLE_HWSERIAL9) && (defined(PIN_SERIAL9_RX) && defined(PIN_SERIAL9_TX))
+        #define ENABLE_HWSERIAL9
+    #endif
+    #if !defined(ENABLE_HWSERIAL10) && (defined(PIN_SERIAL10_RX) && defined(PIN_SERIAL10_TX))
+        #define ENABLE_HWSERIAL10
+    #endif
 #endif
 
 // Compatibility pin aliases use the same port as WSerial.h.
@@ -97,6 +103,10 @@
             #define ENABLE_HWSERIAL7
         #elif SERIAL_UART_INSTANCE == 8 && !defined(ENABLE_HWSERIAL8)
             #define ENABLE_HWSERIAL8
+        #elif SERIAL_UART_INSTANCE == 9 && !defined(ENABLE_HWSERIAL9)
+            #define ENABLE_HWSERIAL9
+        #elif SERIAL_UART_INSTANCE == 10 && !defined(ENABLE_HWSERIAL10)
+            #define ENABLE_HWSERIAL10
         #endif
     #endif
 #endif

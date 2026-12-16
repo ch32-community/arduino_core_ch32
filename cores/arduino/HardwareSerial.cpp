@@ -91,6 +91,12 @@ static inline __attribute__((always_inline)) void uart_rx_isr(USART_TypeDef *uar
 #if defined(UART8) && defined(HAVE_HWSERIAL8)
   DEFINE_UART_RX_ISR(UART8_IRQHandler, UART8, Serial8);
 #endif
+#if defined(UART9) && defined(HAVE_HWSERIAL9)
+  DEFINE_UART_RX_ISR(UART9_IRQHandler, UART9, Serial9);
+#endif
+#if defined(UART10) && defined(HAVE_HWSERIAL10)
+  DEFINE_UART_RX_ISR(UART10_IRQHandler, UART10, Serial10);
+#endif
 
 #ifdef __cplusplus
 }
@@ -309,6 +315,20 @@ void HardwareSerial::begin(unsigned long baud, byte config)
     NVIC_EnableIRQ(UART8_IRQn);
   }
 #endif
+#if defined(UART9) && defined(HAVE_HWSERIAL9)
+  else if (_serial.uart == UART9) {
+    USART_ITConfig(UART9, USART_IT_RXNE, ENABLE);
+    NVIC_SetPriority(UART9_IRQn, 2);
+    NVIC_EnableIRQ(UART9_IRQn);
+  }
+#endif
+#if defined(UART10) && defined(HAVE_HWSERIAL10)
+  else if (_serial.uart == UART10) {
+    USART_ITConfig(UART10, USART_IT_RXNE, ENABLE);
+    NVIC_SetPriority(UART10_IRQn, 2);
+    NVIC_EnableIRQ(UART10_IRQn);
+  }
+#endif
 #endif
 }
 
@@ -368,6 +388,18 @@ void HardwareSerial::end()
   else if (_serial.uart == UART8) {
     NVIC_DisableIRQ(UART8_IRQn);
     USART_ITConfig(UART8, USART_IT_RXNE, DISABLE);
+  }
+#endif
+#if defined(UART9) && defined(HAVE_HWSERIAL9)
+  else if (_serial.uart == UART9) {
+    NVIC_DisableIRQ(UART9_IRQn);
+    USART_ITConfig(UART9, USART_IT_RXNE, DISABLE);
+  }
+#endif
+#if defined(UART10) && defined(HAVE_HWSERIAL10)
+  else if (_serial.uart == UART10) {
+    NVIC_DisableIRQ(UART10_IRQn);
+    USART_ITConfig(UART10, USART_IT_RXNE, DISABLE);
   }
 #endif
   
@@ -534,6 +566,12 @@ void HardwareSerial::setHandler(void *handler)
 
 #if defined(HAVE_HWSERIAL8) && defined(UART8)
   HardwareSerial Serial8(UART8);
+#endif
+#if defined(HAVE_HWSERIAL9) && defined(UART9)
+  HardwareSerial Serial9(UART9);
+#endif
+#if defined(HAVE_HWSERIAL10) && defined(UART10)
+  HardwareSerial Serial10(UART10);
 #endif
 
 #endif // UART_MODULE_ENABLED && !UART_MODULE_ONLY
