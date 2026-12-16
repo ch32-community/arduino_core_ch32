@@ -415,9 +415,49 @@ def make_boards_txt():
                 blocks.append('\n'.join(lines))
     for name, s in uf2_board_list.items():
         blocks += ['\n'.join(lines) for lines in uf2_boards(name, s)]
+    blocks += ['\n'.join(lines) for lines in v4x7_evt_board()]
     blocks += ['\n'.join(lines) for lines in jaywalk_board()]
     # blocks are separated by two empty lines
     return '\n\n\n'.join(blocks) + '\n'
+
+
+def v4x7_evt_board():
+    """WCH's CH32V407VET6 EVT board: the same V4x7 build as the Metro boards, but the
+    whole flash from address 0 (no bootloader), WCH-LinkE / WCH-ISP upload and debug,
+    and Serial on USART1 (PA9/PA10, the WCH-Link serial port)."""
+    name = 'CH32V4x7_EVT'
+    metro = uf2_board_list['CH32V4x7_BOARDS']
+    mcu = mcu_list[metro['mcu']]
+    clocks = {100: '', 200: ''}
+
+    def clock_flags(mhz):
+        return f'-DF_CPU={mhz}000000 -DHSE_VALUE={metro["hse"]}000000'
+
+    default_mhz = next(iter(clocks))
+    settings = {
+        'name': 'CH32V4x7 EVT',
+        'build.core': 'arduino', 'build.series': metro['series'], 'build.chip': 'CH32V407',
+        'build.board': 'CH32V407VET6', 'build.variant': 'CH32V4x7/CH32V407VET6',
+        'build.variant_h': 'variant_CH32V407VET6.h',
+        'build.mcu': metro['mcu'], 'build.march': mcu['march'], 'build.mabi': mcu['mabi'],
+        'build.ch_extra_lib': mcu['ch_extra_lib'], 'build.math_lib_gcc': '-lm', 'build.IQ_math_RV32': '',
+        'build.f_cpu': f'{default_mhz}000000', 'build.flags.clock': clock_flags(default_mhz),
+        'build.extra_flags': '-DOPT_I2C_SLAVE=1',
+        'build.usb_flags': '',
+        # 512 KiB flash from address 0; RAM after the 1 KiB the V4x7 keeps for context stacking
+        'upload.maximum_size': 512 * 1024, 'upload.maximum_data_size': metro['ram'],
+        'debug.tool': 'gdb-WCH_LinkE',
+    }
+    base = ['#' * 78, '## CH32V407VET6 EVT Board', ''] + [f'{name}.{k}={v}' for k, v in settings.items()]
+    menu = f'{name}.menu.clock'
+    clock_menu = ['# Clock Select'] + [
+        line for mhz in clocks for line in (
+            f'{menu}.{mhz}MHz={mhz} MHz',
+            f'{menu}.{mhz}MHz.build.f_cpu={mhz}000000',
+            f'{menu}.{mhz}MHz.build.flags.clock={clock_flags(mhz)}')]
+    s = {'serial': uarts(3)}
+    return [base, serial(name, s), upload(name, s), clock_menu,
+            opt(name, s), dbg(name, s), compatibility(name, s), rtlib(name, s)]
 
 
 def jaywalk_board():
