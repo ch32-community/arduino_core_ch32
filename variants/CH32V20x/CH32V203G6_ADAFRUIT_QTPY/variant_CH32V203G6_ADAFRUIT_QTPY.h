@@ -127,15 +127,16 @@
 
 
 // UART Definitions
-// CH32V203: Serial3/4 only on C8/RB, F6 has only Serial2
-// V203G6U6 (QFN28): 2xUSART - RX/TX/RTS/CTS/CK: USART2:PA3/PA2/PA1/PA0/PA4 USART1: PA10/PA9/PA12/PA11/PA8
-//    RX: PA10=RX1, PA3=RX2, PB11=RX3, PB1=RX4
-//    TX: PA9=TX1, PA2=TX2, PB10=TX3, PB0=TX4
+// V203G6U6 (QFN28): 2xUSART per the CH32V203 datasheet (no USART3/UART4)
+//    USART1: RX PA10, TX PA9 (remap: RX PB7, TX PB6)
+//    USART2: RX PA3,  TX PA2
 // The QTPY is a very small board with only few pins: https://learn.adafruit.com/adafruit-qt-py-ch32v203/pinouts
-// TODO: It only exposes UART2 and UART4. These don't match V203G6 datasheet which shows USART1 and USART2.
-// V203G6 LANA also shows UART4: TX4=PB0, RX4=PB1. Correct pinout should be confirmed!
+// Its pinout also labels TX4/RX4 on PB0/PB1; the datasheet has no UART4 on this part, so it is not mapped.
 #ifndef BOARD_DEFAULT_SERIAL
   #define BOARD_DEFAULT_SERIAL 2
+#endif
+#if (defined(SERIAL_UART_INSTANCE) && SERIAL_UART_INSTANCE>2)
+  #error "CH32V203G6 only supports Serial1 and Serial2"
 #endif
 
 // Default pins for each hardware serial port.
