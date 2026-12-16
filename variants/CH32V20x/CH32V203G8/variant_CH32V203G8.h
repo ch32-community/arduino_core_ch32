@@ -27,6 +27,13 @@
  *   pin 28: PA13 (SWDIO) + PA12
  * Not bonded out: PA15, PB2-PB4, PB9, PC13-PC15, PD0/PD1 (no HSE crystal).
  */
+#if defined(SYSCLK_FREQ_HSE) || defined(SYSCLK_FREQ_48MHz_HSE) || defined(SYSCLK_FREQ_56MHz_HSE) || \
+    defined(SYSCLK_FREQ_72MHz_HSE) || defined(SYSCLK_FREQ_96MHz_HSE) || defined(SYSCLK_FREQ_120MHz_HSE) || \
+    defined(SYSCLK_FREQ_144MHz_HSE)
+  // Without a crystal SystemInit() stays on the 8 MHz HSI while F_CPU says otherwise.
+  #error "CH32V203G8 (QSOP28) has no OSC_IN/OSC_OUT pins: select an Internal clock"
+#endif
+
 #define PA0                     PIN_A0
 #define PA1                     PIN_A1
 #define PA2                     PIN_A2
