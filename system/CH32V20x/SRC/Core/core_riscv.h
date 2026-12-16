@@ -127,7 +127,7 @@ typedef struct
  */
 RV_STATIC_INLINE void __enable_irq()
 {
-  __asm volatile ("csrw 0x800, %0" : : "r" (0x6088) );
+  __asm volatile ("csrw 0x800, %0" : : "r" (0x6088) : "memory");
 }
 
 /*********************************************************************
@@ -139,7 +139,7 @@ RV_STATIC_INLINE void __enable_irq()
  */
 RV_STATIC_INLINE void __disable_irq()
 {
-  __asm volatile ("csrw 0x800, %0" : : "r" (0x6000) );
+  __asm volatile ("csrw 0x800, %0" : : "r" (0x6000) : "memory");
 }
 
 /*********************************************************************
