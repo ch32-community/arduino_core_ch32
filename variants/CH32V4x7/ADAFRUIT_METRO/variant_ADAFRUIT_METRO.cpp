@@ -4,10 +4,17 @@
 #include "pins_arduino.h"
 
 const PinName digitalPin[] = {
+#if defined(CH32V407)
+    PB_7,  PB_6,  PB_10, PB_11, PC_0, PC_1, PC_2,  PC_3,  PA_0, PA_1,
+    PA_2,  PA_8,  PA_9,  PA_15, PA_4, PA_3, PB_1,  PB_0,  PC_4, PC_5,
+    PB_9,  PB_8,  PA_7,  PA_6,  PA_5, PC_14, PC_15, PB_12, PB_3, PB_4,
+    PB_5,  PC_12, PD_2,  PB_14, PB_15, PC_10, PC_11, PC_13, PB_13};
+#else
     PB_7,  PB_6,  PB_8, PB_9,  PC_0,  PC_1,  PC_2,  PC_3,  PA_0, PA_1,
     PA_2,  PA_8,  PA_9, PB_12, PA_4,  PA_3,  PB_0,  PB_1,  PC_4, PC_5,
     PB_11, PB_10, PA_7, PA_6,  PA_5,  PC_14, PC_15, PA_15, PB_3, PB_4,
     PB_5,  PC_12, PD_2, PB_14, PB_15, PC_10, PC_11, PA_10};
+#endif
 const uint32_t analogInputPin[] = {14, 15, 16, 17, 18, 19};
 static_assert(sizeof(digitalPin) / sizeof(digitalPin[0]) == NUM_DIGITAL_PINS,
               "Metro pin count must match NUM_DIGITAL_PINS");

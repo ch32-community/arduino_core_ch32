@@ -125,7 +125,7 @@ def main(argv=None):
 # The two Metros share a UF2 family, but have different CDC and bootloader IDs.
 USB_DEVICES = {
     'CH32V203G6-Adafruit-DAP-UART-v1': 'VID_239A&PID_8189',
-    'Metro-CH32V407-RevA': 'VID_239A&PID_817D',
+    'Metro-CH32V407-RevC': 'VID_239A&PID_817D',
     'Metro-CH32V467-RevA': 'VID_239A&PID_817F',
 }
 

@@ -195,7 +195,7 @@ board_list = {
 #   variant:     build.variant in the series folder; flash, ram: sizes after the bootloader
 #   hse:         HSE in MHz; clocks: {MHz: note}, the first one is the default
 #   uf2:         family id, application offset (size of the bootloader), USB vendor id
-#   pnums:       label, chip and USB product id (also used for discovery)
+#   pnums:       label, chip, USB product id, TinyUF2 board id and build flags
 uf2_board_list = {
     'CH32V4x7_BOARDS': {
         'series': 'CH32V4x7',
@@ -204,16 +204,17 @@ uf2_board_list = {
         'mcu': 'QingKe-V3V',
         'flash': 491520,
         'ram': 203776,
-        'extra_flags': '-DWIRE_I3C -DOPT_I2C_SLAVE=1',
         'hse': 25,
-        'clocks': {100: 'hardware I2C', 200: 'I3C Wire unavailable'},
+        'clocks': {100: 'hardware I2C', 200: 'CH32V467 I3C Wire unavailable'},
         # preserve the installed 32 KiB TinyUF2 bootloader
         'uf2': {'family': '0x7b8c32a7', 'offset': 0x8000, 'vid': '0x239A'},
         'pnums': {
             'ADAFRUIT_METRO_CH32V407': {'label': 'Adafruit Metro CH32V407', 'chip': 'CH32V407', 'pid': '0x817D',
-                                       'uf2_board_id': 'Metro-CH32V407-RevA'},
+                                       'uf2_board_id': 'Metro-CH32V407-RevC',
+                                       'extra_flags': '-DOPT_I2C_SLAVE=1'},
             'ADAFRUIT_METRO_CH32V467': {'label': 'Adafruit Metro CH32V467', 'chip': 'CH32V467', 'pid': '0x817F',
-                                       'uf2_board_id': 'Metro-CH32V467-RevA'},
+                                       'uf2_board_id': 'Metro-CH32V467-RevA',
+                                       'extra_flags': '-DWIRE_I3C -DOPT_I2C_SLAVE=1'},
         },
     },
 }
@@ -488,7 +489,6 @@ def uf2_boards(name, s):
         'build.ch_extra_lib': mcu['ch_extra_lib'],
         'build.IQ_math_RV32': '',
         'build.serial_flags': '-DSERIAL_UART_INSTANCE=1',
-        'build.extra_flags': s['extra_flags'],
         'build.vid': uf2['vid'],
         'build.usb_flags': '-DUSBCON -DUSE_TINYUSB -DUSB_VID={build.vid} -DUSB_PID={build.pid} '
                            '"-I{runtime.platform.path}/libraries/Adafruit_TinyUSB_Arduino/src/arduino"',
@@ -523,7 +523,8 @@ def uf2_boards(name, s):
         menu = f'{name}.menu.pnum.{pid}'
         blocks.append([f'{menu}={p["label"]}', f'{menu}.build.board={pid}',
                        f'{menu}.build.chip={p["chip"]}', f'{menu}.build.pid={p["pid"]}',
-                       f'{menu}.build.uf2_board_id={p["uf2_board_id"]}'])
+                       f'{menu}.build.uf2_board_id={p["uf2_board_id"]}',
+                       f'{menu}.build.extra_flags={p["extra_flags"]}'])
     return blocks
 
 
