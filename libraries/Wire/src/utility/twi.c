@@ -267,6 +267,28 @@ void i2c_setTiming(i2c_t *obj, uint32_t frequency)
   if(obj->isMaster) I2C_AcknowledgeConfig( obj->i2c, ENABLE ); //if OWMaddr is 0x01,means masters
 }
 
+// A repeated START is possible only after an ACK. On an address failure
+// release the bus even for endTransmission(false), so a retry can start.
+static i2c_status_e i2c_wait_for_address(I2C_TypeDef *i2c, uint32_t event, uint32_t start)
+{
+  while (!I2C_CheckEvent(i2c, event)) {
+    if (I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
+      if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) != RESET) {
+        I2C_GenerateSTOP(i2c, ENABLE);
+      }
+      I2C_ClearFlag(i2c, I2C_FLAG_AF);
+      return I2C_NACK_ADDR;
+    }
+    if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK) {
+      if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) != RESET) {
+        I2C_GenerateSTOP(i2c, ENABLE);
+      }
+      return I2C_TIMEOUT;
+    }
+  }
+  return I2C_OK;
+}
+
 /**
   * @brief  Write bytes at a given address
   * @param  obj : pointer to i2c_t structure
@@ -318,15 +340,9 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
     }
     tickstart = GetTick();
     I2C_Send7bitAddress(obj->handle.Instance, dev_address, I2C_Direction_Transmitter);
-    while(!I2C_CheckEvent(obj->handle.Instance, I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED))//{}
-    {
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-// MMOLE: To allow I2C scanning, timeout on an addresses should release the bus
-          if(sendstop)  
-            I2C_GenerateSTOP(obj->handle.Instance, ENABLE);
-          return I2C_TIMEOUT;
-        }
+    ret = i2c_wait_for_address(obj->handle.Instance, I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED, tickstart);
+    if (ret != I2C_OK) {
+      return ret;
     }
 
 // MMOLE: Support for I2C scanning: allow only sending the address (without actual data)
@@ -524,13 +540,10 @@ i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uin
       }    
   }
 
-	I2C_Send7bitAddress( obj->handle.Instance, dev_address, I2C_Direction_Receiver );
-  while( !I2C_CheckEvent( obj->handle.Instance, I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED ) )
-  {
-      if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-      {
-          return I2C_TIMEOUT;
-      }
+  I2C_Send7bitAddress(obj->handle.Instance, dev_address, I2C_Direction_Receiver);
+  ret = i2c_wait_for_address(obj->handle.Instance, I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED, tickstart);
+  if (ret != I2C_OK) {
+    return ret;
   }
 
   I2C_AcknowledgeConfig( obj->handle.Instance, ENABLE );  //MMOLE fix: every byte except last needs to ACK, also on repeated reads
