@@ -1541,6 +1541,15 @@ void HardwareTimer::updateRegistersIfNotRunning(TIM_TypeDef *TIMx)
   */
 HardwareTimer::~HardwareTimer()
 {
+  if (!_timerObj.handle.Instance) {
+    return;  // setup() was never called: nothing to release
+  }
+
+  // Disable the interrupts while the timer is still clocked: stopping the clock
+  // freezes a pending flag (e.g. another channel's, when a callback deletes the
+  // timer) with its interrupt enabled, and the IRQ would then re-enter forever.
+  pause();
+
   uint32_t index = get_timer_index(_timerObj.handle.Instance);
   disableTimerClock(&(_timerObj.handle));
   HardwareTimer_Handle[index] = NULL;
