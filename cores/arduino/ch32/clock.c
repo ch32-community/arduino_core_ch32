@@ -57,6 +57,10 @@ uint32_t getCurrentMillis(void)
    CMP; ticks < ticks per ms, so ticks * k < 2^30. */
 uint32_t systick_us_k;
 
+/* Equals msTick only while SysTick_Handler has added the millisecond but not
+   yet cleared SR. A higher-priority interrupt can call micros() in between. */
+static __IO uint32_t tick_counted = 0xFFFFFFFF;
+
 uint32_t getCurrentMicros(void)
 {
   /* low words of CNT/CMP (64-bit registers on V20x/V30x/X035/L10x) */
@@ -66,12 +70,13 @@ uint32_t getCurrentMicros(void)
   /* SysTick restarts at CMP and sets SR bit 0; SysTick_Handler then adds the
      millisecond and clears the flag. Read the count until no handler ran in
      between; if the flag is still set, the restart happened but the handler
-     has not run yet (a few cycles, or interrupts off): count that ms here.
+     has not counted it yet (a few cycles, interrupts off, or called from a
+     higher-priority interrupt): count that ms here.
      Without this, micros() stepped back by 1 ms and delay() ended early (#65). */
   do {
     m = (uint32_t)GetTick();
     u = *cnt;
-    wrapped = SysTick->SR & 1;
+    wrapped = (SysTick->SR & 1) && (tick_counted != msTick);
   } while (m != (uint32_t)GetTick());
   if (wrapped) {
     u = *cnt;      /* read after the restart */
@@ -91,9 +96,13 @@ uint32_t getCurrentMicros(void)
 void SysTick_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void SysTick_Handler(void)
 {
-  msTick+=TICK_FREQ_1KHz;
-  osSystickHandler();
+  /* This order keeps getCurrentMicros() right if it preempts any step */
+  uint32_t next = msTick + TICK_FREQ_1KHz;
+  tick_counted = next;
+  msTick = next;
   SysTick->SR = 0;
+  tick_counted = next - 1;
+  osSystickHandler();
 }
 
 #endif
