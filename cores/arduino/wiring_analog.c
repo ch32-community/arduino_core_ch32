@@ -34,6 +34,7 @@ uint32_t g_anOutputPinConfigured[MAX_NB_PORT] = {0};
 
 static int _readResolution = ADC_RESOLUTION;
 
+#if defined(ADC_MODULE_ENABLED) && !defined(ADC_MODULE_ONLY)
 static int _internalReadResolution =
 #if ADC_RESOLUTION > MAX_ADC_RESOLUTION
   MAX_ADC_RESOLUTION
@@ -41,6 +42,7 @@ static int _internalReadResolution =
   ADC_RESOLUTION
 #endif /* ADC_RESOLUTION > MAX_ADC_RESOLUTION */
   ;
+#endif /* ADC_MODULE_ENABLED && !ADC_MODULE_ONLY */
 
 static int _writeResolution = PWM_RESOLUTION;
 static int _internalWriteResolution =
@@ -57,16 +59,9 @@ void analogReadResolution(int res)
 {
   if ((res > 0) && (res <= 32)) 
   {
+      // adc_read_value() returns the converter's own ADC_RESOLUTION bits;
+      // mapResolution() scales them to the resolution asked for here
       _readResolution = res;
-      _internalReadResolution = _readResolution;
-      if (_readResolution > MAX_ADC_RESOLUTION) 
-      {
-        _internalReadResolution = MAX_ADC_RESOLUTION;
-      } 
-      else 
-      {
-        _internalReadResolution = 12;
-      }
   } 
   else 
   {
