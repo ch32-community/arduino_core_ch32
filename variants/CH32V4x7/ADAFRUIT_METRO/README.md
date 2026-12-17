@@ -132,9 +132,11 @@ arduino-cli upload --fqbn <package>:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH
 ```
 
 Replace the package name, drive and output directory with your installation's
-values; select `pnum=ADAFRUIT_METRO_CH32V407` for the other chip. Automatic
-serial-port-to-drive discovery is not implemented. The USB
-port supports a 1200-baud DTR drop to request the bootloader.
+values. Select `pnum=ADAFRUIT_METRO_CH32V407` for the other chip.
+
+On Windows, you can also select the Metro's COM port. Arduino requests the
+bootloader at 1200 baud and the uploader waits for the matching TinyUF2 drive.
+The running sketch must support 1200-baud reset over USB CDC.
 
 The TinyUSB submodule revision includes the CH32V4x7 USBHS1 device port. That
 port is a dependency of these board definitions.

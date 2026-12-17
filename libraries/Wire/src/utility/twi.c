@@ -247,9 +247,19 @@ void i2c_deinit(i2c_t *obj)
 void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 {
   uint32_t f = i2c_getTiming(obj, frequency);
+
+  // Disabling the peripheral before STOP completes can leave the bus busy.
+  // Hardware clears STOP when it detects the stop condition.
+  if (obj->isMaster) {
+    uint32_t start = GetTick();
+    while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
+      if (GetTick() - start > I2C_TIMEOUT_TICK) {
+        return;  // Leave the current timing intact if STOP is stuck.
+      }
+    }
+  }
+
   I2C_Cmd(obj->i2c, DISABLE);
-
-
   obj->handle.Init.I2C_ClockSpeed = f;
   I2C_Init(obj->i2c, &(obj->handle.Init));
   I2C_Cmd(obj->i2c, ENABLE);
