@@ -1410,12 +1410,14 @@ void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
     Error_Handler();
   }
 
-  // The callback may delete this HardwareTimer (htim points into it): use
-  // the peripheral address, which stays valid, after calling it.
   TIM_TypeDef *TIMx = htim->Instance;
 
   if(TIM_GetITStatus(TIMx, TIM_IT_Update) && (TIMx->DMAINTENR & TIM_IT_Update))
   {
+    // Clear before the callback (as captureCompareCallback does): an update
+    // raised during the callback, e.g. by a timer it re-creates on this TIM,
+    // then stays pending instead of being wiped.
+    TIM_ClearITPendingBit(TIMx, TIM_IT_Update);
 
     timerObj_t *obj = get_timer_obj(htim);
     HardwareTimer *HT = (HardwareTimer *)(obj->__this);
@@ -1423,7 +1425,6 @@ void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
     if (HT->callbacks[0]) {
       HT->callbacks[0]();
     }
-    TIM_ClearITPendingBit(TIMx, TIM_IT_Update);
   }
 }
 
