@@ -14,11 +14,18 @@ are shared by both variants.
 | D0–D7 | PB7, PB6, PB10, PB11, PC0, PC1, PC2, PC3 | PB7, PB6, PB8, PB9, PC0, PC1, PC2, PC3 |
 | D8–D13 | PA0, PA1, PA2, PA8, PA9, PA15 | PA0, PA1, PA2, PA8, PA9, PB12 |
 | A0–A5 | PA4, PA3, PB1, PB0, PC4, PC5 | PA4, PA3, PB0, PB1, PC4, PC5 |
+| A6–A9 (D4–D7) | PC0, PC1, PC2, PC3 | — |
+| A10–A12 (D8–D10) | PA0, PA1, PA2 | — |
+| A13–A15 (SCK, MISO, MOSI) | PA5, PA6, PA7 | — |
 | SDA, SCL | PB9, PB8 | PB11, PB10 |
 | MOSI, MISO, SCK | PA7, PA6, PA5 | PA7, PA6, PA5 |
 | NeoPixel, USER button | PC14, PC15 | PC14, PC15 |
 | Flash CS, SD detect | PB12, PC13 | PA15, PA10 |
 | VBUS sense | PB13 | — |
+
+On the Metro CH32V407, use the analog name for each shared pin. For example,
+`analogRead(A6)` samples D4, while `analogRead(4)` samples A4. Use A13–A15
+only when SPI is idle and no attached device is driving those pins.
 
 `Serial` / `SerialUSB` is USB CDC; `Serial1` uses D0 RX and D1 TX.
 

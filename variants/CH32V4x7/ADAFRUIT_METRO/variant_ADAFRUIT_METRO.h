@@ -12,6 +12,7 @@
 // The two Metros share Arduino header numbers but route several signals differently.
 #if defined(CH32V407)
 #define NUM_DIGITAL_PINS 39
+#define NUM_ANALOG_INPUTS 16
 #define PB10 2
 #define PB11 3
 #define PA15 13
@@ -29,6 +30,7 @@
 #define PIN_VBUS_SENSE PB13
 #else
 #define NUM_DIGITAL_PINS 38
+#define NUM_ANALOG_INPUTS 6
 #define PB8 2
 #define PB9 3
 #define PB12 13
@@ -45,7 +47,6 @@
 #define PIN_FLASH_CS PA15
 #define PIN_SD_DETECT PA10
 #endif
-#define NUM_ANALOG_INPUTS 6
 #define ADC_RESOLUTION 12
 #define PB7 0
 #define PB6 1

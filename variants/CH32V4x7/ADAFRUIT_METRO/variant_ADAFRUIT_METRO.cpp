@@ -15,7 +15,15 @@ const PinName digitalPin[] = {
     PB_11, PB_10, PA_7, PA_6,  PA_5,  PC_14, PC_15, PA_15, PB_3, PB_4,
     PB_5,  PC_12, PD_2, PB_14, PB_15, PC_10, PC_11, PA_10};
 #endif
-const uint32_t analogInputPin[] = {14, 15, 16, 17, 18, 19};
+const uint32_t analogInputPin[] = {
+    14, 15, 16, 17, 18, 19,  // A0-A5 on the analog header
+#if defined(CH32V407)
+    4, 5, 6, 7, 8, 9, 10,   // A6-A12 share D4-D10
+    PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI,  // A13-A15 on the SPI header
+#endif
+};
+static_assert(sizeof(analogInputPin) / sizeof(analogInputPin[0]) == NUM_ANALOG_INPUTS,
+              "Metro analog pin count must match NUM_ANALOG_INPUTS");
 static_assert(sizeof(digitalPin) / sizeof(digitalPin[0]) == NUM_DIGITAL_PINS,
               "Metro pin count must match NUM_DIGITAL_PINS");
 
