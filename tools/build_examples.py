@@ -113,6 +113,7 @@ def local_core_build():
                 'cli': cli,
                 'sketchbook': sketchbook,
                 'compile_options': compile_options,
+                'nm': os.path.join(compiler_dir, 'bin', 'riscv32-wch-elf-nm'),
             }
         finally:
             # Remove only the link before TemporaryDirectory cleans its own tree.
