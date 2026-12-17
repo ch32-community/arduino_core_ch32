@@ -3,6 +3,15 @@
 #include "Arduino.h"
 #include "debug.h"
 
+#if defined(USE_TINYUSB) && defined(CH32V20x) && !defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK_UF2)
+// Adafruit TinyUSB's CH32V20x 1200 baud touch falls back to TinyUF2's
+// convention (magic in BKP DATAR10, then reset) when the board supplies no
+// ch32TinyUSBEnterBootloader. Only the Jaywalk TinyUF2 build has a
+// bootloader to enter, so elsewhere the touch does nothing. Weak: a variant
+// with a bootloader can still define its own.
+extern "C" __attribute__((weak)) void ch32TinyUSBEnterBootloader(void) {}
+#endif
+
 
 /*
  * \brief Main entry point of Arduino application
