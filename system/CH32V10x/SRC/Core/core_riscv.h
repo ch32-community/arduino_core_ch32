@@ -128,6 +128,36 @@ typedef struct
 
 #define SysTick         ((SysTick_Type *) 0xE000F000)
 
+/*********************************************************************
+ * @fn      __enable_irq
+ *          This function is only used for Machine mode.
+ *
+ * @brief   Enable Global Interrupt
+ *
+ * @return  none
+ */
+__attribute__( ( always_inline ) ) RV_STATIC_INLINE void __enable_irq()
+{
+  /* "memory": keep shared-data accesses before interrupts() inside the
+     protected section; the compiler may not move them past this point */
+  __asm volatile ("csrs mstatus, %0" : : "r" (0x88) : "memory");
+}
+
+/*********************************************************************
+ * @fn      __disable_irq
+ *          This function is only used for Machine mode.
+ *
+ * @brief   Disable Global Interrupt
+ *
+ * @return  none
+ */
+__attribute__( ( always_inline ) ) RV_STATIC_INLINE void __disable_irq()
+{
+  /* "memory": keep shared-data accesses after noInterrupts() inside the
+     protected section (fence.i orders instruction fetch, not the compiler) */
+  __asm volatile ("csrc mstatus, %0" : : "r" (0x88) : "memory");
+  __asm volatile ("fence.i" ::: "memory");
+}
 
 /*********************************************************************
  * @fn      __NOP
