@@ -156,6 +156,7 @@ void HardwareTimer::setup(TIM_TypeDef *instance)
   _timerObj.handle.Instance = instance;
 
   _timerObj.__this = (void *)this;
+  _inUpdateCallback = false;
   _timerObj.preemptPriority = TIM_IRQ_PRIO;   
   _timerObj.subPriority = TIM_IRQ_SUBPRIO;
   _timerObj.handle.Init={}; 
@@ -1381,6 +1382,11 @@ bool HardwareTimer::hasInterrupt(uint32_t channel)
 void HardwareTimer::refresh()
 {
   TIM_GenerateEvent( _timerObj.handle.Instance,TIM_EventSource_Update );
+  if (_inUpdateCallback) {
+    // Called from this timer's own update callback: drop the update just
+    // generated, or it would call that callback again, endlessly.
+    TIM_ClearFlag(_timerObj.handle.Instance, TIM_FLAG_Update);
+  }
 }
 
 /**
@@ -1393,6 +1399,14 @@ void HardwareTimer::refresh()
 TIM_HandleTypeDef *HardwareTimer::getHandle()
 {
   return &_timerObj.handle;
+}
+
+// Out of line (flatten would otherwise inline get_timer_index() into every
+// timer interrupt): true while obj is still the registered timer object,
+// false once a callback deleted (or replaced) the HardwareTimer.
+static __attribute__((noinline)) bool timerStillRegistered(TIM_TypeDef *TIMx, timerObj_t *obj)
+{
+  return HardwareTimer_Handle[get_timer_index(TIMx)] == obj;
 }
 
 /**
@@ -1423,17 +1437,13 @@ void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
     HardwareTimer *HT = (HardwareTimer *)(obj->__this);
 
     if (HT->callbacks[0]) {
+      HT->_inUpdateCallback = true;
       HT->callbacks[0]();
+      if (timerStillRegistered(TIMx, obj)) {  // the callback may have deleted it
+        HT->_inUpdateCallback = false;
+      }
     }
   }
-}
-
-// Out of line (flatten would otherwise inline get_timer_index() into every
-// timer interrupt): true while obj is still the registered timer object,
-// false once a callback deleted (or replaced) the HardwareTimer.
-static __attribute__((noinline)) bool timerStillRegistered(TIM_TypeDef *TIMx, timerObj_t *obj)
-{
-  return HardwareTimer_Handle[get_timer_index(TIMx)] == obj;
 }
 
 /**
