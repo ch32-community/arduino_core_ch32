@@ -101,7 +101,9 @@ class EEPROMClass {
     uint8_t const & operator[](int const address) const {return getConstDataPtr()[address];}
 
   protected:
-#if defined(CH32VM00X) ||  defined(CH32X035)
+#if defined(CH32V20x) || defined(CH32V30x)
+    static constexpr size_t _capacity = 58;    // Option bytes available on CH32V20x/V30x: 128 - 16 = 112; 112/2=56, 2+56=58
+#elif defined(CH32VM00X) ||  defined(CH32X035)
     static constexpr size_t _capacity = 122;   // Option bytes available on CH32V002/V006, CH32X035/X033: 256- 16 = 240; 240/2=120, 2+120=122
 #else
     static constexpr size_t _capacity = 26;   // Option bytes available on CH32V003: 64 - 16 = 48; 48/2=24, 2+24=26
