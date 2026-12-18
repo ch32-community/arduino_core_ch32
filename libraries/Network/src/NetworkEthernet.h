@@ -21,9 +21,8 @@
 #pragma once
 #include "NetworkInterface.h"
 
-#if defined(ARDUINO_ADAFRUIT_METRO_CH32V407) ||                                 \
-    defined(ARDUINO_ADAFRUIT_METRO_CH32V467)
-#define NETWORK_METRO_LEDS 1
+#if defined(CH32V4x7) && defined(ETH_PHY_LED_REMAP)
+#define NETWORK_ETHERNET_PHY_LEDS 1
 #endif
 
 #if defined(CH32V4x7) || defined(CH32RV_SERIES_CH32H417) ||                    \
@@ -87,7 +86,7 @@ private:
   uint16_t phyRead(uint8_t reg) const;
   void phyWrite(uint8_t reg, uint16_t value) const;
   void phyReset();
-#if defined(NETWORK_METRO_LEDS)
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
   bool enablePhyLeds();
   bool _phyLeds = false;
   bool _restoreLedRemap = false;

@@ -161,10 +161,25 @@ __attribute__((aligned(32))) static uint8_t txBuf[TX_N][BUF];
 
 NetworkEthernet Ethernet;
 
-#if defined(NETWORK_METRO_LEDS)
-// Dedicated active-high outputs on the Metro.
-static constexpr uint16_t LINK_LED = GPIO_Pin_15;     // green
-static constexpr uint16_t ACTIVITY_LED = GPIO_Pin_14; // yellow
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
+// AFIO PCFR1.ETHPHY_LED_RM selects one of two active-high output pairs.
+static_assert(ETH_PHY_LED_REMAP == 0 || ETH_PHY_LED_REMAP == 1,
+              "ETH_PHY_LED_REMAP must be 0 (PE8/9) or 1 (PD14/15)");
+static GPIO_TypeDef *const ledPort = ETH_PHY_LED_REMAP ? GPIOD : GPIOE;
+static constexpr uint32_t ledClock =
+    ETH_PHY_LED_REMAP ? RCC_PB2Periph_GPIOD : RCC_PB2Periph_GPIOE;
+static constexpr uint16_t LINK_LED =
+    ETH_PHY_LED_REMAP ? GPIO_Pin_15 : GPIO_Pin_9;
+static constexpr uint16_t ACTIVITY_LED =
+    ETH_PHY_LED_REMAP ? GPIO_Pin_14 : GPIO_Pin_8;
+
+static void setLedRemap(bool remap) {
+  if (remap) {
+    AFIO->PCFR1 |= AFIO_PCFR1_ETHPHY_LED_REMAP;
+  } else {
+    AFIO->PCFR1 &= ~AFIO_PCFR1_ETHPHY_LED_REMAP;
+  }
+}
 
 // Follow the CH32V4x7 EVT's PHY_LEDCfg. FEATURE_SIGN bit 0 indicates
 // whether the PHY can blink on traffic (reference manual, section 33.2.2).
@@ -217,18 +232,18 @@ static void updateGpioLeds(bool link, uint32_t frames) {
       ticks = 2 * halfPeriod;
     }
   }
-  GPIO_WriteBit(GPIOD, LINK_LED, link ? Bit_SET : Bit_RESET);
-  GPIO_WriteBit(GPIOD, ACTIVITY_LED, ticks > halfPeriod ? Bit_SET : Bit_RESET);
+  GPIO_WriteBit(ledPort, LINK_LED, link ? Bit_SET : Bit_RESET);
+  GPIO_WriteBit(ledPort, ACTIVITY_LED, ticks > halfPeriod ? Bit_SET : Bit_RESET);
 }
 
 static void configureLedPins(bool phy) {
-  RCC_PB2PeriphClockCmd(RCC_PB2Periph_GPIOD, ENABLE);
+  RCC_PB2PeriphClockCmd(ledClock, ENABLE);
   updateGpioLeds(false, 0); // Preload the inactive levels before driving.
   GPIO_InitTypeDef pins = {};
   pins.GPIO_Pin = LINK_LED | ACTIVITY_LED;
   pins.GPIO_Mode = phy ? GPIO_Mode_AF_PP : GPIO_Mode_Out_PP;
   pins.GPIO_Speed = GPIO_Speed_Low;
-  GPIO_Init(GPIOD, &pins);
+  GPIO_Init(ledPort, &pins);
 }
 #endif
 
@@ -505,12 +520,13 @@ bool NetworkEthernet::begin(bool makeDefault) {
   if (makeDefault) {
     setDefault();
   }
-#if defined(NETWORK_METRO_LEDS)
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
   _phyLeds = enablePhyLeds();
   if (_phyLeds) {
     RCC_PB2PeriphClockCmd(RCC_PB2Periph_AFIO, ENABLE);
-    _restoreLedRemap = !(AFIO->PCFR1 & AFIO_PCFR1_ETHPHY_LED_REMAP);
-    AFIO->PCFR1 |= AFIO_PCFR1_ETHPHY_LED_REMAP;
+    const bool remapped = AFIO->PCFR1 & AFIO_PCFR1_ETHPHY_LED_REMAP;
+    _restoreLedRemap = remapped != bool(ETH_PHY_LED_REMAP);
+    setLedRemap(ETH_PHY_LED_REMAP);
   }
   configureLedPins(_phyLeds);
 #endif
@@ -534,10 +550,10 @@ void NetworkEthernet::end() {
   _running = false;
   _linked = false;
   _speed = 0;
-#if defined(NETWORK_METRO_LEDS)
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
   configureLedPins(false);
   if (_phyLeds && _restoreLedRemap) {
-    AFIO->PCFR1 &= ~AFIO_PCFR1_ETHPHY_LED_REMAP;
+    setLedRemap(!ETH_PHY_LED_REMAP);
   }
   _phyLeds = false;
 #endif
@@ -988,7 +1004,7 @@ void NetworkEthernet::poll() {
       clockOn(20); /* the PHY then finds its link again */
     }
     phyTask();
-#if defined(NETWORK_METRO_LEDS)
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
     if (!_phyLeds) {
       updateGpioLeds(_linked, _rx + _tx);
     }

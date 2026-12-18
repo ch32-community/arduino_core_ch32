@@ -11,12 +11,23 @@ Include `<Network.h>`, call `Ethernet.begin()` in `setup()`, and call
 `begin()` initializes the controller; `Ethernet.linkUp()` reports the cable
 link and `Ethernet.hasIP()` reports when an address is available.
 
-The Adafruit Metro CH32V407 and CH32V467 use active-high Ethernet LEDs
-on PD15 (green link) and PD14 (yellow activity). `Ethernet.begin()` routes
-the PHY outputs to these pins when the chip supports activity blinking.
-Otherwise the driver uses the link state and TX/RX counters during
+### Optional PHY LEDs
+
+CH32V4x7 boards with active-high Ethernet LEDs can define
+`ETH_PHY_LED_REMAP` in their variant header. Leave it undefined to keep
+the driver from claiming any LED pins.
+
+| `ETH_PHY_LED_REMAP` | Activity (LED0) | Link (LED1) |
+| --- | --- | --- |
+| 0 | PE8 | PE9 |
+| 1 (Metro CH32V407/467) | PD14 | PD15 |
+
+`Ethernet.begin()` routes the PHY outputs when the chip supports activity
+blinking. Otherwise the driver uses link state and TX/RX counters during
 `Network.poll()`. Both LEDs turn off on link loss or `Ethernet.end()`.
 Leave these pins under driver control while Ethernet is running.
+
+### Address configuration
 
 DHCP is the default. For a static address, call
 `Ethernet.config(local, gateway, subnet, dns)` before `Ethernet.begin()`.
