@@ -76,18 +76,15 @@ class TwoWire : public Stream {
 
     void resetRxBuffer(void);
     void resetTxBuffer(void);
-    void recoverBus(void);
 
   public:
     TwoWire();
     TwoWire(uint32_t sda, uint32_t scl);
-#if defined(WIRE_I3C)
     ~TwoWire();
     // Each hardware peripheral and its dynamically allocated buffers have one
     // owner.
     TwoWire(const TwoWire &) = delete;
     TwoWire &operator=(const TwoWire &) = delete;
-#endif
     // setSCL/SDA have to be called before begin()
     void setSCL(uint32_t scl)
     {
