@@ -56,7 +56,8 @@
 #define PIN_NEOPIXEL PC14
 #define PIN_BUTTON PC15
 #define USER_BTN PIN_BUTTON
-#define ETH_PHY_LED_REMAP 1 // PD14 activity, PD15 link (active high)
+#define PIN_ETH_LED_ACTIVITY PD_14
+#define PIN_ETH_LED_LINK PD_15
 #define PIN_SPI_SS 10
 #define PIN_SPI_MOSI PA7
 #define PIN_SPI_MISO PA6

@@ -21,7 +21,8 @@
 #pragma once
 #include "NetworkInterface.h"
 
-#if defined(CH32V4x7) && defined(ETH_PHY_LED_REMAP)
+#if defined(CH32V4x7) &&                                                       \
+    (defined(PIN_ETH_LED_ACTIVITY) || defined(PIN_ETH_LED_LINK))
 #define NETWORK_ETHERNET_PHY_LEDS 1
 #endif
 

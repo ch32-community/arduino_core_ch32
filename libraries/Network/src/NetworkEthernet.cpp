@@ -162,16 +162,31 @@ __attribute__((aligned(32))) static uint8_t txBuf[TX_N][BUF];
 NetworkEthernet Ethernet;
 
 #if defined(NETWORK_ETHERNET_PHY_LEDS)
-// AFIO PCFR1.ETHPHY_LED_RM selects one of two active-high output pairs.
-static_assert(ETH_PHY_LED_REMAP == 0 || ETH_PHY_LED_REMAP == 1,
-              "ETH_PHY_LED_REMAP must be 0 (PE8/9) or 1 (PD14/15)");
-static GPIO_TypeDef *const ledPort = ETH_PHY_LED_REMAP ? GPIOD : GPIOE;
-static constexpr uint32_t ledClock =
-    ETH_PHY_LED_REMAP ? RCC_PB2Periph_GPIOD : RCC_PB2Periph_GPIOE;
-static constexpr uint16_t LINK_LED =
-    ETH_PHY_LED_REMAP ? GPIO_Pin_15 : GPIO_Pin_9;
+// AFIO shares one remap bit, but only the requested pins need to be driven.
+#ifdef PIN_ETH_LED_ACTIVITY
+static_assert(PIN_ETH_LED_ACTIVITY == PE_8 || PIN_ETH_LED_ACTIVITY == PD_14,
+              "PIN_ETH_LED_ACTIVITY must be PE_8 or PD_14");
 static constexpr uint16_t ACTIVITY_LED =
-    ETH_PHY_LED_REMAP ? GPIO_Pin_14 : GPIO_Pin_8;
+    PIN_ETH_LED_ACTIVITY == PD_14 ? GPIO_Pin_14 : GPIO_Pin_8;
+#else
+static constexpr uint16_t ACTIVITY_LED = 0;
+#endif
+#ifdef PIN_ETH_LED_LINK
+static_assert(PIN_ETH_LED_LINK == PE_9 || PIN_ETH_LED_LINK == PD_15,
+              "PIN_ETH_LED_LINK must be PE_9 or PD_15");
+static constexpr uint16_t LINK_LED =
+    PIN_ETH_LED_LINK == PD_15 ? GPIO_Pin_15 : GPIO_Pin_9;
+#else
+static constexpr uint16_t LINK_LED = 0;
+#endif
+static_assert(!ACTIVITY_LED || !LINK_LED ||
+                  (ACTIVITY_LED == GPIO_Pin_14) == (LINK_LED == GPIO_Pin_15),
+              "Ethernet PHY LEDs must use the same port (D or E)");
+static constexpr bool ledRemap =
+    ACTIVITY_LED == GPIO_Pin_14 || LINK_LED == GPIO_Pin_15;
+static GPIO_TypeDef *const ledPort = ledRemap ? GPIOD : GPIOE;
+static constexpr uint32_t ledClock =
+    ledRemap ? RCC_PB2Periph_GPIOD : RCC_PB2Periph_GPIOE;
 
 static void setLedRemap(bool remap) {
   if (remap) {
@@ -220,20 +235,27 @@ static void updateGpioLeds(bool link, uint32_t frames) {
   static constexpr uint8_t halfPeriod = 60 / PHY_PERIOD_MS;
   static uint32_t lastFrames;
   static uint8_t ticks;
-  if (!link) {
-    lastFrames = frames;
-    ticks = 0;
-  } else {
-    if (ticks) {
-      --ticks;
-    }
-    if (!ticks && frames != lastFrames) {
+  if (ACTIVITY_LED) {
+    if (!link) {
       lastFrames = frames;
-      ticks = 2 * halfPeriod;
+      ticks = 0;
+    } else {
+      if (ticks) {
+        --ticks;
+      }
+      if (!ticks && frames != lastFrames) {
+        lastFrames = frames;
+        ticks = 2 * halfPeriod;
+      }
     }
   }
-  GPIO_WriteBit(ledPort, LINK_LED, link ? Bit_SET : Bit_RESET);
-  GPIO_WriteBit(ledPort, ACTIVITY_LED, ticks > halfPeriod ? Bit_SET : Bit_RESET);
+  if (LINK_LED) {
+    GPIO_WriteBit(ledPort, LINK_LED, link ? Bit_SET : Bit_RESET);
+  }
+  if (ACTIVITY_LED) {
+    GPIO_WriteBit(ledPort, ACTIVITY_LED,
+                  ticks > halfPeriod ? Bit_SET : Bit_RESET);
+  }
 }
 
 static void configureLedPins(bool phy) {
@@ -525,8 +547,8 @@ bool NetworkEthernet::begin(bool makeDefault) {
   if (_phyLeds) {
     RCC_PB2PeriphClockCmd(RCC_PB2Periph_AFIO, ENABLE);
     const bool remapped = AFIO->PCFR1 & AFIO_PCFR1_ETHPHY_LED_REMAP;
-    _restoreLedRemap = remapped != bool(ETH_PHY_LED_REMAP);
-    setLedRemap(ETH_PHY_LED_REMAP);
+    _restoreLedRemap = remapped != ledRemap;
+    setLedRemap(ledRemap);
   }
   configureLedPins(_phyLeds);
 #endif
@@ -553,7 +575,7 @@ void NetworkEthernet::end() {
 #if defined(NETWORK_ETHERNET_PHY_LEDS)
   configureLedPins(false);
   if (_phyLeds && _restoreLedRemap) {
-    setLedRemap(!ETH_PHY_LED_REMAP);
+    setLedRemap(!ledRemap);
   }
   _phyLeds = false;
 #endif

@@ -13,14 +13,18 @@ link and `Ethernet.hasIP()` reports when an address is available.
 
 ### Optional PHY LEDs
 
-CH32V4x7 boards with active-high Ethernet LEDs can define
-`ETH_PHY_LED_REMAP` in their variant header. Leave it undefined to keep
-the driver from claiming any LED pins.
+CH32V4x7 boards can select either or both active-high PHY outputs in the
+variant header. The Metro CH32V407/467 uses both.
 
-| `ETH_PHY_LED_REMAP` | Activity (LED0) | Link (LED1) |
-| --- | --- | --- |
-| 0 | PE8 | PE9 |
-| 1 (Metro CH32V407/467) | PD14 | PD15 |
+```cpp
+#define PIN_ETH_LED_ACTIVITY PD_14
+#define PIN_ETH_LED_LINK PD_15
+```
+
+Omit a definition to leave that GPIO untouched. Use physical pin names
+(`PD_14` or `PE_8` for activity, `PD_15` or `PE_9` for link). Both outputs
+share one remap bit, so the driver rejects mixed ports at compile time.
+Leave both definitions out to disable LED support.
 
 `Ethernet.begin()` routes the PHY outputs when the chip supports activity
 blinking. Otherwise the driver uses link state and TX/RX counters during
