@@ -271,11 +271,12 @@ void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 // On failure, release our transfer without issuing STOP on another master's bus.
 static i2c_status_e i2c_abort_transfer(I2C_TypeDef *i2c, i2c_status_e status)
 {
+  if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) == RESET && (i2c->CTLR1 & I2C_CTLR1_START)) {
+    I2C_GenerateSTART(i2c, DISABLE);
+  }
+  // START may have completed and cleared itself since the first MSL read.
   if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) != RESET) {
     I2C_GenerateSTOP(i2c, ENABLE);
-  } else if (i2c->CTLR1 & I2C_CTLR1_START) {
-    // Don't let a pending START take the bus after the caller has timed out.
-    I2C_GenerateSTART(i2c, DISABLE);
   }
   if (I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
     I2C_ClearFlag(i2c, I2C_FLAG_AF);
