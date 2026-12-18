@@ -40,6 +40,7 @@ void pinMode(uint32_t ulPin, uint32_t ulMode)
 #if defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY)
       if (pin_in_pinmap(p, PinMap_DAC)) {
         dac_stop(p);
+        reset_pin_configured(p, g_anOutputPinConfigured);
       } else
 #endif //DAC_MODULE_ENABLED && !DAC_MODULE_ONLY
 #if defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY)

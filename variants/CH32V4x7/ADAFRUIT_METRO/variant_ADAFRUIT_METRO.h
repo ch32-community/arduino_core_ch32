@@ -86,6 +86,8 @@
 #define PIN_SPI_MOSI PA7
 #define PIN_SPI_MISO PA6
 #define PIN_SPI_SCK PA5
+#define PIN_DAC0 PA4  // A0
+#define PIN_DAC1 PA5  // SCK on the SPI header
 #define PIN_FLASH_SCK PB3
 #define PIN_FLASH_MISO PB4
 #define PIN_FLASH_MOSI PB5

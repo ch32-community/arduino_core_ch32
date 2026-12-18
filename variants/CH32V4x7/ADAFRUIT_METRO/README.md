@@ -40,9 +40,23 @@ directed, or remove the sketchbook TinyUSB installation to use the bundled copy.
 Release **3.7.7** predates CH32V4x7 support; until a newer release includes it,
 use the bundled default or a compatible upstream development version.
 
-The USER button is active low. A0 supports DAC output. Pin remapping is selected
-through the variant's peripheral tables; the header UART uses USART1's PB6/PB7
-remap.
+The USER button is active low. Pin remapping is selected through the variant's
+peripheral tables. The header UART uses USART1's PB6/PB7 remap.
+
+## DAC outputs
+
+Both Metros have two 12-bit DAC outputs. `PIN_DAC0` is A0 (PA4) and
+`PIN_DAC1` is SCK (PA5, pin 3 on the SPI header). Leave SPI idle while
+using the second output. The first `analogWrite()` configures each pin.
+
+```cpp
+analogWriteResolution(12);  // 0 to 4095
+analogWrite(PIN_DAC0, 1024);
+analogWrite(PIN_DAC1, 3072);
+```
+
+Use `pinMode(PIN_DAC1, INPUT)` to release SCK before calling `SPI.begin()`.
+The other DAC output stays active.
 
 ## Metro CH32V407 I2C
 
