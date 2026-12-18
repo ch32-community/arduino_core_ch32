@@ -269,7 +269,8 @@ void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 
 // Only a successful no-STOP write can be continued with a repeated START.
 // On failure, release our transfer without issuing STOP on another master's bus.
-static i2c_status_e i2c_abort_transfer(I2C_TypeDef *i2c, i2c_status_e status)
+// Report any acknowledge failure seen during cleanup before clearing it.
+static bool i2c_abort_transfer(I2C_TypeDef *i2c)
 {
   if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) == RESET && (i2c->CTLR1 & I2C_CTLR1_START)) {
     I2C_GenerateSTART(i2c, DISABLE);
@@ -280,8 +281,9 @@ static i2c_status_e i2c_abort_transfer(I2C_TypeDef *i2c, i2c_status_e status)
   }
   if (I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
     I2C_ClearFlag(i2c, I2C_FLAG_AF);
+    return true;
   }
-  return status;
+  return false;
 }
 
 static i2c_status_e i2c_wait_for_event(I2C_TypeDef *i2c, uint32_t event, i2c_status_e nack)
@@ -291,13 +293,19 @@ static i2c_status_e i2c_wait_for_event(I2C_TypeDef *i2c, uint32_t event, i2c_sta
   uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
   for (;;) {
     if (nack != I2C_OK && I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
-      return i2c_abort_transfer(i2c, nack);
+      i2c_abort_transfer(i2c);
+      return nack;
     }
     if (I2C_CheckEvent(i2c, event)) {
       return I2C_OK;
     }
     if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
-      return i2c_abort_transfer(i2c, I2C_TIMEOUT);
+      // AF can arrive between the last poll and the timeout check.
+      bool ackFailed = i2c_abort_transfer(i2c);
+      if (ackFailed && nack != I2C_OK) {
+        return nack;
+      }
+      return I2C_TIMEOUT;
     }
   }
 }
@@ -342,7 +350,8 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
   uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
   while (I2C_GetFlagStatus(i2c, I2C_FLAG_BUSY) != RESET) {
     if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
-      return i2c_abort_transfer(i2c, I2C_TIMEOUT);
+      i2c_abort_transfer(i2c);
+      return I2C_TIMEOUT;
     }
   }
 
