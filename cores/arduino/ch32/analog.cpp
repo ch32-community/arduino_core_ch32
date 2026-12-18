@@ -22,7 +22,8 @@ extern "C" {
 
 
 /* Private_Variables */
-#if defined(ADC_MODULE_ENABLED) && !defined(ADC_MODULE_ONLY)
+#if (defined(ADC_MODULE_ENABLED) && !defined(ADC_MODULE_ONLY)) ||\
+    (defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY))
 static PinName g_current_pin = NC;
 
 #if defined(ADC_CTLR_ADCAL)
@@ -456,6 +457,24 @@ uint32_t get_dac_channel(PinName pin)
 
 ////////////////////////// DAC INTERFACE FUNCTIONS /////////////////////////////
 /**
+  * @brief DAC  Initialization
+  *        This function configures the hardware resources used in this example:
+  *           - Peripheral's clock enable
+  *           - Peripheral's GPIO Configuration
+  * @param hdac: DAC pointer
+  * @retval None
+  */
+void DAC_Clock_EN(DAC_TypeDef *dac)
+{
+  (void)dac; // TODO: Figure out if dac can be removed (I assume there is only 1 dac so they didn't need to know which one)
+  /* DAC Periph clock enable */
+  RCC_APB1PeriphClockCmd(RCC_APB1Periph_DAC, ENABLE);
+  /* Configure DAC GPIO pins */
+  pinmap_pinout(g_current_pin, PinMap_DAC);
+}
+
+
+/**
   * @brief  This function will set the DAC to the required value
   * @param  port : the gpio port to use
   * @param  pin : the gpio pin to use
@@ -478,13 +497,15 @@ void dac_write_value(PinName pin, uint32_t value, uint8_t do_init)
 
   if (do_init == 1) 
   {
-#if defined(CH32L10x)
-    RCC_PB1PeriphClockCmd(RCC_PB1Periph_DAC, ENABLE);
-#else
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_DAC, ENABLE);
-#endif
-    // Configure this pin in analog mode without touching the ADC's current pin.
-    pinmap_pinout(pin, PinMap_DAC);
+   #if defined(CH32L10x)
+    RCC_PB2PeriphClockCmd(RCC_PB2Periph_GPIOA, ENABLE );
+	  RCC_PB1PeriphClockCmd(RCC_PB1Periph_DAC, ENABLE );   
+   #else
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE );
+	  RCC_APB1PeriphClockCmd(RCC_APB1Periph_DAC, ENABLE );
+   #endif
+    /*##-1- Configure the DAC peripheral */
+    g_current_pin = pin;
 
     DAC_InitType.DAC_Trigger = DAC_Trigger_None;
     DAC_InitType.DAC_WaveGeneration = DAC_WaveGeneration_None;
@@ -531,8 +552,10 @@ void dac_stop(PinName pin)
     return;
   }
   dacChannel = get_dac_channel(pin);
-  // A peripheral reset would also stop the other DAC channel.
+  //disable channel
   DAC_Cmd(dacChannel, DISABLE);
+
+  DAC_DeInit( );
 }
 #endif //DAC_MODULE_ENABLED && !DAC_MODULE_ONLY
 
