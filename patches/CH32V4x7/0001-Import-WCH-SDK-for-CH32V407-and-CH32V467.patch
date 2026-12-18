@@ -1,0 +1,254 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Eagle Claw <301410538+ladyada-eagleclaw@users.noreply.github.com>
+Date: Tue, 10 Nov 2026 14:27:48 -0500
+Subject: [PATCH 1/4] Import WCH SDK for CH32V407 and CH32V467
+
+- Import WCH SDK for CH32V407 and CH32V467
+- Adapt CH32V4x7 startup, memory layout, and clock for Arduino
+
+Core commit: 632e2d7422c2 (555bb0f49248, b28f063d5405)
+
+diff --git a/system/CH32V4x7/SRC/Core/core_riscv.c b/system/CH32V4x7/SRC/Core/core_riscv.c
+index 4b17205..ebd2aa7 100644
+--- a/system/CH32V4x7/SRC/Core/core_riscv.c
++++ b/system/CH32V4x7/SRC/Core/core_riscv.c
+@@ -11,6 +11,15 @@
+ *******************************************************************************/
+ #include <stdint.h>
+ 
++/* Numeric CSR spellings for the packaged GCC 8.2 assembler.
++ * Encodings: https://github.com/riscv/riscv-opcodes/blob/master/csrs.csv */
++#define CH32_CSR_VXRM "0x00A"
++#define CH32_CSR_VXSAT "0x009"
++#define CH32_CSR_VCSR "0x00F"
++#define CH32_CSR_VL "0xC20"
++#define CH32_CSR_VTYPE "0xC21"
++#define CH32_CSR_VLENB "0xC22"
++
+ /* define compiler specific symbols */
+ #if defined ( __CC_ARM   )
+   #define __ASM            __asm                                      /*!< asm keyword for ARM Compiler          */
+@@ -314,7 +323,7 @@ uint32_t __get_VXRM(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vxrm" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VXRM : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -331,7 +340,7 @@ uint32_t __get_VXRM(void)
+  */
+ void __set_VXRM(uint32_t value)
+ {
+-  __ASM volatile ("csrw vxrm, %0" : : "r" (value) );
++  __ASM volatile ("csrw " CH32_CSR_VXRM ", %0" : : "r" (value) );
+ }
+ 
+ /*********************************************************************
+@@ -345,7 +354,7 @@ uint32_t __get_VXSAT(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vxsat" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VXSAT : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -358,7 +367,7 @@ uint32_t __get_VXSAT(void)
+  */
+ void __set_VXSAT(uint32_t value)
+ {
+-  __ASM volatile ("csrw vxsat, %0" : : "r" (value) );
++  __ASM volatile ("csrw " CH32_CSR_VXSAT ", %0" : : "r" (value) );
+ }
+ 
+ /*********************************************************************
+@@ -372,7 +381,7 @@ uint32_t __get_VCSR(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vcsr" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VCSR : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -385,7 +394,7 @@ uint32_t __get_VCSR(void)
+  */
+ void __set_VCSR(uint32_t value)
+ {
+-  __ASM volatile ("csrw vcsr, %0" : : "r" (value) );
++  __ASM volatile ("csrw " CH32_CSR_VCSR ", %0" : : "r" (value) );
+ }
+ 
+ /*********************************************************************
+@@ -399,7 +408,7 @@ uint32_t __get_VL(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vl" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VL : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -414,7 +423,7 @@ uint32_t __get_VTYPE(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vtype" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VTYPE : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -429,7 +438,7 @@ uint32_t __get_VLENB(void)
+ {
+   uint32_t result;
+ 
+-  __ASM volatile ( "csrr %0," "vlenb" : "=r"(result) : );
++  __ASM volatile ( "csrr %0," CH32_CSR_VLENB : "=r"(result) : );
+   return (result);
+ }
+ 
+@@ -515,4 +524,4 @@ uint32_t __get_VTVAL(void)
+ 
+   __ASM volatile ( "csrr %0," "0x809" : "=r"(result) : );
+   return (result);
+-}
+\ No newline at end of file
++}
+diff --git a/system/CH32V4x7/SRC/Ld/Link.ld b/system/CH32V4x7/SRC/Ld/Link.ld
+index 297de0a..13b0547 100644
+--- a/system/CH32V4x7/SRC/Ld/Link.ld
++++ b/system/CH32V4x7/SRC/Ld/Link.ld
+@@ -5,26 +5,14 @@ __stack_size = 2048;
+ PROVIDE( _stack_size = __stack_size );
+ 
+ 
++/* Boards may reserve flash for a bootloader. The vendor requires the
++ * first 1 KiB of SRAM for hardware context stacking. */
+ MEMORY
+ {
+-	/*
+-	FLASH + RAM supports the following configuration
+-	For specific choices, please refer :CH32V407RM.PDF\Table 32-4
+-	FLASH-576K + RAM-136K
+-	FLASH-512K + RAM-200K   (V407VET - V407WEU - V407RET - V467VET - V467WEU - V467RET)
+-    Reserve 1KB RMA for vector stack push.
+-	*/
+-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 576K
+-	RAM (xrw) : ORIGIN = 0x20000000+1024, LENGTH = 136K-1K    
+-    
+-	/*FLASH-480K + RAM-200K   (V407KEU)*/
+-	/*
+-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 480K
+-	RAM (xrw) : ORIGIN = 0x20000000+1024, LENGTH = 200K-1K    
+-	*/
++    FLASH (rx) : ORIGIN = DEFINED(__FLASH_ORIGIN) ? __FLASH_ORIGIN : 0, LENGTH = __FLASH_SIZE
++    RAM (xrw) : ORIGIN = 0x20000400, LENGTH = __RAM_SIZE
+ }
+ 
+-
+ SECTIONS
+ {
+ 
+diff --git a/system/CH32V4x7/SRC/Startup/startup_ch32v4x7.S b/system/CH32V4x7/SRC/Startup/startup_ch32v4x7.S
+index 3246a66..483ebca 100644
+--- a/system/CH32V4x7/SRC/Startup/startup_ch32v4x7.S
++++ b/system/CH32V4x7/SRC/Startup/startup_ch32v4x7.S
+@@ -371,6 +371,7 @@ handle_reset:
+ 	csrw mtvec, t0
+ 
+     jal  SystemInit
++    call __libc_init_array
+ 	la t0, main
+ 	csrw mepc, t0
+ 	mret
+diff --git a/system/CH32V4x7/USER/system_ch32v4x7.c b/system/CH32V4x7/USER/system_ch32v4x7.c
+index dac9b88..bf1c559 100644
+--- a/system/CH32V4x7/USER/system_ch32v4x7.c
++++ b/system/CH32V4x7/USER/system_ch32v4x7.c
+@@ -21,7 +21,7 @@
+ // #define SYSCLK_120MHz_HCLK_60MHz_HSE   120000000
+ // #define SYSCLK_240MHz_HCLK_120MHz_HSE  240000000  
+ // #define SYSCLK_350MHz_HCLK_175MHz_HSE  350000000 
+-#define SYSCLK_400MHz_HCLK_200MHz_HSE  400000000 
++#define SYSCLK_200MHz_HCLK_200MHz_HSE  200000000 
+ // #define SYSCLK_HCLK_HSI    HSI_VALUE
+ // #define SYSCLK_120MHz_HCLK_60MHz_HSI   120000000
+ // #define SYSCLK_240MHz_HCLK_120MHz_HSI  240000000 
+@@ -48,9 +48,9 @@ uint32_t SystemCoreClock     = SYSCLK_240MHz_HCLK_120MHz_HSE >> 1;
+ #elif defined SYSCLK_350MHz_HCLK_175MHz_HSE
+ uint32_t SystemClock         = SYSCLK_350MHz_HCLK_175MHz_HSE;        /* System Clock Frequency */
+ uint32_t SystemCoreClock     = SYSCLK_350MHz_HCLK_175MHz_HSE >> 1;
+-#elif defined SYSCLK_400MHz_HCLK_200MHz_HSE
+-uint32_t SystemClock         = SYSCLK_400MHz_HCLK_200MHz_HSE;        /* System Clock Frequency */
+-uint32_t SystemCoreClock     = SYSCLK_400MHz_HCLK_200MHz_HSE >> 1;
++#elif defined SYSCLK_200MHz_HCLK_200MHz_HSE
++uint32_t SystemClock         = SYSCLK_200MHz_HCLK_200MHz_HSE;        /* System Clock Frequency */
++uint32_t SystemCoreClock     = SYSCLK_200MHz_HCLK_200MHz_HSE;
+ #elif defined SYSCLK_480MHz_HCLK_240MHz_HSE
+ uint32_t SystemClock         = SYSCLK_480MHz_HCLK_240MHz_HSE;        /* System Clock Frequency */
+ uint32_t SystemCoreClock     = SYSCLK_480MHz_HCLK_240MHz_HSE >> 1;
+@@ -89,8 +89,8 @@ static void SetSYSCLK_120MHz_HCLK_60MHz_HSE( void );
+ static void SetSYSCLK_240MHz_HCLK_120MHz_HSE( void );
+ #elif defined SYSCLK_350MHz_HCLK_175MHz_HSE
+ static void SetSYSCLK_350MHz_HCLK_175MHz_HSE( void );
+-#elif defined SYSCLK_400MHz_HCLK_200MHz_HSE
+-static void SetSYSCLK_400MHz_HCLK_200MHz_HSE( void );
++#elif defined SYSCLK_200MHz_HCLK_200MHz_HSE
++static void SetSYSCLK_200MHz_HCLK_200MHz_HSE( void );
+ #elif defined SYSCLK_480MHz_HCLK_240MHz_HSE
+ static void SetSYSCLK_480MHz_HCLK_240MHz_HSE( void );
+ #elif defined SYSCLK_120MHz_HCLK_60MHz_HSI
+@@ -234,8 +234,8 @@ static void SetSysClock(void)
+     SetSYSCLK_240MHz_HCLK_120MHz_HSE();
+ #elif defined SYSCLK_350MHz_HCLK_175MHz_HSE
+     SetSYSCLK_350MHz_HCLK_175MHz_HSE();
+-#elif defined SYSCLK_400MHz_HCLK_200MHz_HSE
+-    SetSYSCLK_400MHz_HCLK_200MHz_HSE();    
++#elif defined SYSCLK_200MHz_HCLK_200MHz_HSE
++    SetSYSCLK_200MHz_HCLK_200MHz_HSE();    
+ #elif defined SYSCLK_480MHz_HCLK_240MHz_HSE
+     SetSYSCLK_480MHz_HCLK_240MHz_HSE();    
+ #elif defined SYSCLK_120MHz_HCLK_60MHz_HSI
+@@ -581,16 +581,16 @@ static void SetSYSCLK_350MHz_HCLK_175MHz_HSE(void)
+     }
+ }
+ 
+-#elif defined SYSCLK_400MHz_HCLK_200MHz_HSE
++#elif defined SYSCLK_200MHz_HCLK_200MHz_HSE
+ 
+ /*********************************************************************
+- * @fn      SetSYSCLK_400MHz_HCLK_200MHz_HSE
++ * @fn      SetSYSCLK_200MHz_HCLK_200MHz_HSE
+  *
+- * @brief   Sets System clock frequency to 400MHz and configure HCLK, PCLK2 and PCLK1 prescalers.
++ * @brief   Sets System clock frequency to 200MHz and configure HCLK, PCLK2 and PCLK1 prescalers.
+  *
+  * @return  none
+  */
+-static void SetSYSCLK_400MHz_HCLK_200MHz_HSE(void)
++static void SetSYSCLK_200MHz_HCLK_200MHz_HSE(void)
+ {
+     __IO uint32_t StartUpCounter = 0, HSEStatus = 0 , FLASH_Temp = 0;
+ 
+@@ -614,15 +614,15 @@ static void SetSYSCLK_400MHz_HCLK_200MHz_HSE(void)
+ 
+     if (HSEStatus == (uint32_t)0x01)
+     {
+-      /* HCLK = SYSCLK /2 */
+-      RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV2;
++      /* WCH PSRAM example: SYSCLK = HCLK = 200 MHz. */
++      RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV1;
+       /* PCLK2 = HCLK */
+       RCC->CFGR0 |= (uint32_t)RCC_PPRE2_DIV1;
+       /* PCLK1 = HCLK */
+       RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV1;
+ 
+-      /* PLL configuration: HCLK = (HSE * 16) / 2 = 200 MHz */
+-      RCC->CFGR0 |= (uint32_t)(RCC_PLLSRC_HSE | RCC_PLLMULL16);
++      /* PLL configuration: HCLK = (HSE * 8) / 1 = 200 MHz */
++      RCC->CFGR0 |= (uint32_t)(RCC_PLLSRC_HSE | RCC_PLLMULL8);
+ 
+       /* Enable PLL */
+       RCC->CTLR |= RCC_PLLON;

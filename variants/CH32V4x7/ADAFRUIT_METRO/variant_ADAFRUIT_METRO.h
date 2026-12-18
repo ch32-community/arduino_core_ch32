@@ -56,6 +56,8 @@
 #define PIN_NEOPIXEL PC14
 #define PIN_BUTTON PC15
 #define USER_BTN PIN_BUTTON
+#define PIN_ETH_LED_ACTIVITY PD_14
+#define PIN_ETH_LED_LINK PD_15
 #define PIN_SPI_SS 10
 #define PIN_SPI_MOSI PA7
 #define PIN_SPI_MISO PA6
@@ -90,3 +92,7 @@
 #define USB_PRODUCT "Adafruit Metro CH32V407"
 #endif
 #define SerialUSB SerialTinyUSB
+
+// Adafruit SPIFlash uses the dedicated SPI3 bus and software chip select.
+#define EXTERNAL_FLASH_USE_SPI SPI_FLASH
+#define EXTERNAL_FLASH_USE_CS PIN_FLASH_CS

@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devin Marx <106412270+DevinJM3@users.noreply.github.com>
+Date: Mon, 2 Nov 2026 04:08:55 -0600
+Subject: [PATCH 05/11] [openwch PR] - Applied fixes from openwch [270] [271]
+ and parts of [275] (#87)
+
+* Fixes https://github.com/openwch/arduino_core_ch32/issues/118 and https://github.com/openwch/arduino_core_ch32/issues/253
+
+* Add Doxygen comments for UART initialization and GPIO interrupt setup
+
+* Add -DARDUINO_{build.board} to build.info.flags [275]
+     - Fixes openwch#244
+
+* Fix byte read condition in deviceReadOneByte [275]
+     - Change condition to check for available bytes after requesting from EEPROM. Fixes openwch#48
+
+* pinMode: support OUTPUT_AF_PP and OUTPUT_AF_OD [275]
+    - Merged from openwch #275, fixes openwch#233
+
+* Include the OPA header for V20x, V30x and X035 [275]
+    - Fixes openwch#232
+
+* Add AVR util/atomic.h (ATOMIC_BLOCK) for AVR libraries [275]
+     - Merged from openwch #275, fixes openwch#85
+     - This file provides compatibility for AVR atomic operations in libraries, implementing atomic block macros and interrupt state management.
+
+medtty@openwch:
+- util/atomic.h: read MIE through gintenr in user mode
+     - ATOMIC_RESTORESTATE hung V20x/V30x/X035/L10x: main() runs in user mode, where reading mstatus traps
+     - Add AVR util/atomic.h (ATOMIC_BLOCK) for AVR libraries
+
+* Add AVR util/delay.h for AVR libraries [275]
+    - Merged from openwch #275, fixes openwch#146
+
+* Enhance atomic operations with compiler barriers
+    - Following suggestions by coderabbit, Implemented compiler barriers to ensure correct interrupt handling and state preservation during interrupt restoration.
+
+---------
+
+Co-authored-by: coderabbitai[bot] <136622811+coderabbitai[bot]@users.noreply.github.com>
+Co-authored-by: Maxint R&D <mm_rd@maxint.nl>
+
+Core commit: abbf2a16dfe3
+
+diff --git a/system/CH32V20x/USER/ch32v20x_conf.h b/system/CH32V20x/USER/ch32v20x_conf.h
+index 05dffe6..9ac5ea7 100644
+--- a/system/CH32V20x/USER/ch32v20x_conf.h
++++ b/system/CH32V20x/USER/ch32v20x_conf.h
+@@ -34,6 +34,7 @@
+ #include "ch32v20x_wwdg.h"
+ #include "ch32v20x_it.h"
+ #include "ch32v20x_misc.h"
++#include "ch32v20x_opa.h"
+ 
+ #ifdef __cplusplus
+ }

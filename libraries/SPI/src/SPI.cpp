@@ -15,6 +15,10 @@
 
 SPIClass SPI;
 
+#if defined(PIN_FLASH_MOSI) && defined(PIN_FLASH_MISO) && defined(PIN_FLASH_SCK)
+SPIClass SPI_FLASH(PIN_FLASH_MOSI, PIN_FLASH_MISO, PIN_FLASH_SCK);
+#endif
+
 /**
   * @brief  Default constructor. Uses pin configuration of variant.h.
   */

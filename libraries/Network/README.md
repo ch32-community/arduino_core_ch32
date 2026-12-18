@@ -11,6 +11,28 @@ Include `<Network.h>`, call `Ethernet.begin()` in `setup()`, and call
 `begin()` initializes the controller; `Ethernet.linkUp()` reports the cable
 link and `Ethernet.hasIP()` reports when an address is available.
 
+### Optional PHY LEDs
+
+CH32V4x7 boards can select either or both active-high PHY outputs in the
+variant header. The Metro CH32V407/467 uses both.
+
+```cpp
+#define PIN_ETH_LED_ACTIVITY PD_14
+#define PIN_ETH_LED_LINK PD_15
+```
+
+Omit a definition to leave that GPIO untouched. Use physical pin names
+(`PD_14` or `PE_8` for activity, `PD_15` or `PE_9` for link). Both outputs
+share one remap bit, so the driver rejects mixed ports at compile time.
+Leave both definitions out to disable LED support.
+
+`Ethernet.begin()` routes the PHY outputs when the chip supports activity
+blinking. Otherwise the driver uses link state and TX/RX counters during
+`Network.poll()`. Both LEDs turn off on link loss or `Ethernet.end()`.
+Leave these pins under driver control while Ethernet is running.
+
+### Address configuration
+
 DHCP is the default. For a static address, call
 `Ethernet.config(local, gateway, subnet, dns)` before `Ethernet.begin()`.
 Use `Ethernet.localIP()`, `Ethernet.gatewayIP()`, and `Ethernet.dnsIP()` to read

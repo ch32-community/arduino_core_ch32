@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devin Marx <106412270+DevinJM3@users.noreply.github.com>
+Date: Tue, 17 Nov 2026 11:42:32 -0600
+Subject: [PATCH 4/4] removed _write from compiling for the V407
+
+Core commit: 36bc87ca185a
+
+diff --git a/system/CH32V4x7/SRC/Debug/debug.c b/system/CH32V4x7/SRC/Debug/debug.c
+index 228b1df..f09d967 100644
+--- a/system/CH32V4x7/SRC/Debug/debug.c
++++ b/system/CH32V4x7/SRC/Debug/debug.c
+@@ -161,6 +161,7 @@ void SDI_Printf_Enable(void)
+     Delay_Ms(1);
+ }
+ 
++#if 0
+ /*********************************************************************
+  * @fn      _write
+  *
+@@ -241,6 +242,7 @@ __attribute__((used)) int _write(int fd, char *buf, int size)
+ #endif
+     return size;
+ }
++#endif
+ 
+ /*********************************************************************
+  * @fn      _sbrk

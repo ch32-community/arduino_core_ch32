@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxint R&D <mm_rd@maxint.nl>
+Date: Tue, 3 Nov 2026 09:49:48 +0100
+Subject: [PATCH 6/8] Fix for using LTO in Arduino IDE 2.x to reduce flash
+ usage [215] (was #6) (#85)
+
+* Move handlers from startup_ch32.....S to ch32v...._misc.c to fix LTO issue
+
+Next to original change for V003, VM00X and X035 this is now also done for the others: L10x, V10x, V20x and V30x.
+
+(Kept useless comments in V20x assembly files, because removing became too boring. Using #if 0 instead, which should have been done everywhere).
+
+Core commit: 00e23c4a3323
+
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_misc.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_misc.c
+index e7ed670..75fbb5f 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_misc.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_misc.c
+@@ -79,3 +79,38 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
+         NVIC_DisableIRQ(NVIC_InitStruct->NVIC_IRQChannel);
+     }
+ }
++
++/* MxRD 250727: moved from startup_ch32v00X.S to ch32v00X_misc.c (see issue #204) */
++__attribute__ ((weak)) void while1_handler(void) {while(1);};
++__attribute__ ((weak)) void SW_Handler (void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void WWDG_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void PVD_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void FLASH_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void RCC_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void EXTI7_0_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void AWU_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel1_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel2_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel3_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel4_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel5_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel6_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void DMA1_Channel7_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void ADC1_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void I2C1_EV_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void I2C1_ER_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void USART1_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void SPI1_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void TIM1_BRK_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void TIM1_UP_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void TIM1_TRG_COM_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void TIM1_CC_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void TIM2_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void USART2_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++__attribute__ ((weak)) void OPCM_IRQHandler(void) __attribute__ ((weak, alias ("while1_handler")));
++
++/*
++	.weak   NMI_Handler
++	.weak   HardFault_Handler
++	.weak   SysTick_Handler
++*/
+diff --git a/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S b/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
+index 4c18741..51964ab 100644
+--- a/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
++++ b/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
+@@ -59,6 +59,8 @@ _start:
+     .word   OPCM_IRQHandler            	/* OPCM */
+ 
+ 	.option rvc;
++
++/* MxRD 250727: moved from startup_ch32v00X.S to ch32v00X_misc.c (see issue #204)
+ 	.section  .text.vector_handler, "ax", @progbits
+ 	.weak   NMI_Handler
+ 	.weak   HardFault_Handler
+@@ -121,6 +123,7 @@ USART2_IRQHandler:
+ OPCM_IRQHandler:
+ 1:
+ 	j 1b
++*/
+ 
+ 	.section  .text.handle_reset, "ax", @progbits
+ 	.weak     handle_reset

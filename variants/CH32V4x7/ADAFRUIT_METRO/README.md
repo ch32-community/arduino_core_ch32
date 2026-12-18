@@ -32,6 +32,12 @@ directed, or remove the sketchbook TinyUSB installation to use the bundled copy.
 Release **3.7.7** predates CH32V4x7 support; until a newer release includes it,
 use the bundled default or a compatible upstream development version.
 
+`SPI` uses the 2×3 header. `SPI_FLASH` uses hardware SPI3 on PB5 (MOSI),
+PB4 (MISO) and PB3 (SCK) for the onboard flash. The Adafruit SPIFlash
+examples pick up `EXTERNAL_FLASH_USE_SPI` and `EXTERNAL_FLASH_USE_CS`
+from the variant. In a sketch, use
+`Adafruit_FlashTransport_SPI transport(PIN_FLASH_CS, &SPI_FLASH);`.
+
 The USER button is active low. A0 supports DAC output. Pin remapping is selected
 through the variant's peripheral tables; the header UART uses USART1's PB6/PB7
 remap. `Wire` uses the I3C hardware controller in legacy I2C mode on PB10/PB11.
@@ -132,9 +138,11 @@ arduino-cli upload --fqbn <package>:ch32v:CH32V4x7_BOARDS:pnum=ADAFRUIT_METRO_CH
 ```
 
 Replace the package name, drive and output directory with your installation's
-values; select `pnum=ADAFRUIT_METRO_CH32V407` for the other chip. Automatic
-serial-port-to-drive discovery is not implemented. The USB
-port supports a 1200-baud DTR drop to request the bootloader.
+values. Select `pnum=ADAFRUIT_METRO_CH32V407` for the other chip.
+
+On Windows, you can also select the Metro's COM port. Arduino requests the
+bootloader at 1200 baud and the uploader waits for the matching TinyUF2 drive.
+The running sketch must support 1200-baud reset over USB CDC.
 
 The TinyUSB submodule revision includes the CH32V4x7 USBHS1 device port. That
 port is a dependency of these board definitions.

@@ -1,0 +1,322 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxint R&D <mm_rd@maxint.nl>
+Date: Tue, 20 Oct 2026 21:11:34 +0200
+Subject: [PATCH 5/8] [V002] Various optimizations for V002 variants [200] #7d
+ (#73)
+
+* Quickfix for compilation error without UART_MODULE_ENABLED
+* Added package names in board variant table in README.md
+* Conditional compilation directives in ch32v00X.h
+* Conditionally define USART2 and GPIOB for V002/V004
+* Conditional remapping support for SPI, I2C, UART, TIM, and ADC
+* Change getCurrentMicros to use uint32_t types
+* Change delayMicroseconds to use uint32_t instead for better Flash usage, also improve tick handling
+* Change msTick type from uint64_t to uint32_t
+* Change GetTick return type from uint64_t to uint32_t
+* Conditionally define TwoWire object based on I2C_MODULE_ENABLED
+* Add README.md for workflows related to MemBrowse and automatic build of examples
+* Include eeprom_get example in testing for V002
+
+Core commit: b5299363ec42
+
+diff --git a/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X.h b/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X.h
+index 65d279b..8f3c20a 100644
+--- a/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X.h
++++ b/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X.h
+@@ -16,12 +16,18 @@
+ extern "C" {
+ #endif
+ 
+-#if !defined(CH32V002) && !defined(CH32V005) && !defined(CH32V006)&& !defined(CH32V007_M007)
+-//#define CH32V002             /* CH32V002*/
+-//#define CH32V004             /* CH32V004 */
+-//#define CH32V005             /* CH32V005 */
+-#define CH32V006             /* CH32V006 */
+-//#define CH32V007_M007        /* CH32V007 - CH32M007*/
++// MxRD 261019: base name is used to allow specific distinctions
++#if defined(CH32V002F4) || defined(CH32V002A4) || defined(CH32V002D4) || defined(CH32V002J4)
++  #define CH32V002
++#endif
++#if defined(CH32M007E8)
++  #define CH32V007_M007
++#endif
++
++#if !defined(CH32V002) && !defined(CH32V004)  && !defined(CH32V005) && !defined(CH32V006)&& !defined(CH32V007_M007)
++//#define CH32V004             /* TODO: CH32V004 */
++//#define CH32V005             /* TODO: CH32V005 */
++#define CH32V006             /* CH32V006 is default */
+ #endif
+ 
+ #define __MPU_PRESENT             0 /* Other CH32 devices does not provide an MPU */
+@@ -406,14 +412,18 @@ typedef struct
+ #define TIM3_BASE                               (PB1PERIPH_BASE + 0x0800)
+ #define WWDG_BASE                               (PB1PERIPH_BASE + 0x2C00)
+ #define IWDG_BASE                               (PB1PERIPH_BASE + 0x3000)
+-#define USART2_BASE                             (PB1PERIPH_BASE + 0x4400)
++#if !defined(CH32V002) && !defined(CH32V004)   // MxRD 250625: V002 has no USART2 (same for V004). TODO? CH32V006F4U6 16KB/4K/QFN20 also has no USART2
++  #define USART2_BASE                           (PB1PERIPH_BASE + 0x4400)
++#endif
+ #define I2C1_BASE                               (PB1PERIPH_BASE + 0x5400)
+ #define PWR_BASE                                (PB1PERIPH_BASE + 0x7000)
+ 
+ #define AFIO_BASE                               (PB2PERIPH_BASE + 0x0000)
+ #define EXTI_BASE                               (PB2PERIPH_BASE + 0x0400)
+ #define GPIOA_BASE                              (PB2PERIPH_BASE + 0x0800)
+-#define GPIOB_BASE                              (PB2PERIPH_BASE + 0x0C00)
++#if !defined(CH32V002) && !defined(CH32V004)   // MxRD 250625: V002 has no port B (same for V004), not having GPIOB_BASE makes flash size a bit smaller.
++  #define GPIOB_BASE                            (PB2PERIPH_BASE + 0x0C00)
++#endif
+ #define GPIOC_BASE                              (PB2PERIPH_BASE + 0x1000)
+ #define GPIOD_BASE                              (PB2PERIPH_BASE + 0x1400)
+ #define ADC1_BASE                               (PB2PERIPH_BASE + 0x2400)
+@@ -445,7 +455,9 @@ typedef struct
+ #define AFIO                                    ((AFIO_TypeDef *)AFIO_BASE)
+ #define EXTI                                    ((EXTI_TypeDef *)EXTI_BASE)
+ #define GPIOA                                   ((GPIO_TypeDef *)GPIOA_BASE)
+-#define GPIOB                                   ((GPIO_TypeDef *)GPIOB_BASE)
++#if defined(GPIOB_BASE)   // MxRD 250625: V002 and V004 have no port B
++  #define GPIOB                                 ((GPIO_TypeDef *)GPIOB_BASE)
++#endif
+ #define GPIOC                                   ((GPIO_TypeDef *)GPIOC_BASE)
+ #define GPIOD                                   ((GPIO_TypeDef *)GPIOD_BASE)
+ #define ADC1                                    ((ADC_TypeDef *)ADC1_BASE)
+@@ -465,7 +477,9 @@ typedef struct
+ #define OB                                      ((OB_TypeDef *)OB_BASE)
+ #define EXTEN                                   ((EXTEN_TypeDef *)EXTEN_BASE)
+ 
+-#define USART2                                  ((USART_TypeDef *)USART2_BASE)
++#if defined(USART2_BASE)   // MxRD 250710: V002 and V004 have no USART2
++  #define USART2                                ((USART_TypeDef *)USART2_BASE)
++#endif
+ #define OPA                                     ((OPA_TypeDef *)OPA_BASE)
+ #define TIM3                                    ((TIM_TypeDef *)TIM3_BASE)
+ #define TKey1                                   ((ADC_TypeDef *)ADC1_BASE)
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
+index 5b096ae..7845d72 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
+@@ -37,11 +37,13 @@ void GPIO_DeInit(GPIO_TypeDef *GPIOx)
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_GPIOA, ENABLE);
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_GPIOA, DISABLE);
+     }
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+     else if(GPIOx == GPIOB)
+     {
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_GPIOB, ENABLE);
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_GPIOB, DISABLE);
+     }
++#endif // #if defined(GPIOB_BASE)
+     else if(GPIOx == GPIOC)
+     {
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_GPIOC, ENABLE);
+@@ -473,7 +475,12 @@ void GPIO_IPD_Unused(void)
+     chip =  *( uint32_t * )0x1FFFF704 & (~0x000000F0);
+     switch(chip)
+     {
++// MxRD 261019: Not having run-time cases for things definable at compiletime will save valuable flash (about 500 bytes on V002A4)
++// Note that according to Reference Manual p1 fig.1-1, the V002 has no port GPIOB, so that init can be omitted along with everything GPIOB_BASE
++// (location of GPIOB_BASE (PB2PERIPH_BASE+0x0C00) is marked RESERVED in the RM p9. for V002 and V004
++#if defined(CH32V006)
+         case 0x00630600:     //CH32V006F8P6
++        case 0x00620600:     //CH32V006F8U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+                                          |GPIO_Pin_6|GPIO_Pin_7;
+@@ -486,6 +493,7 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
+             break;
+         }
++/* identical to 0x00630600:     //CH32V006F8P6
+         case 0x00620600:     //CH32V006F8U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+@@ -499,6 +507,7 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
+             break;
+         }
++*/
+         case 0x00610600:     //CH32V006E8R6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_7;
+@@ -517,7 +526,7 @@ void GPIO_IPD_Unused(void)
+         {
+             break;
+         }
+-
++#elif defined(CH32V007_M007)
+         case 0x00720600:     //CH32V007F8U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_7;
+@@ -566,7 +575,7 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOD, &GPIO_InitStructure);
+             break;
+         }
+-
++#elif defined(CH32V005)
+         case 0x00530600:     //CH32V005D6U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+@@ -586,6 +595,7 @@ void GPIO_IPD_Unused(void)
+             break;
+         }
+         case 0x00520600:     //CH32V005F6P6
++        case 0x00510600:     //CH32V005F6U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+@@ -596,6 +606,7 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
+             break;
+         }
++/* identical to 0x00520600:     //CH32V005F6P6
+         case 0x00510600:     //CH32V005F6U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+@@ -607,6 +618,7 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
+             break;
+         }
++*/
+         case 0x00500600:     //CH32V005E6R6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_3|GPIO_Pin_6|GPIO_Pin_7;
+@@ -614,18 +626,22 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOC, &GPIO_InitStructure);
+             break;
+         }
+-
++#elif defined(CH32V002)
++        // MxRD 2619=019: TODO: possible further optimization by checking for define CH32V002xx and perhaps by combining parts
++        // CH32V002J4M6, CH32V002D4U6, CH32V002A4M6 have less pins and thus need additional and inits for GPIOC and GPIOD, but are identical for GPIOA and GPIOB
+         case 0x00240600:     //CH32V002J4M6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_4\
+                                          |GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+                                          |GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+@@ -636,18 +652,19 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOD, &GPIO_InitStructure);
+             break;
+         }
+-
+         case 0x00230600:     //CH32V002D4U6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_4\
+                                          |GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1|GPIO_Pin_2|GPIO_Pin_5;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOC, &GPIO_InitStructure);
+@@ -663,11 +680,13 @@ void GPIO_IPD_Unused(void)
+                                          |GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_5;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOC, &GPIO_InitStructure);
+@@ -677,18 +696,22 @@ void GPIO_IPD_Unused(void)
+             break;
+         }
+         case 0x00210600:     //CH32V002F4U6
++        case 0x00200600:     //CH32V002F4P6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_4\
+                                          |GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             break;
+         }
++/* identical to CH32V002F4U6
+         case 0x00200600:     //CH32V002F4P6
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_4\
+@@ -702,17 +725,21 @@ void GPIO_IPD_Unused(void)
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
+             break;
+         }
++*/
++#elif defined(CH32V004)
+         case 0x00400600:     //CH32V004F6P1
+         {
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_3|GPIO_Pin_5\
+                                          |GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             break;
+         }
+         case 0x00410600:     //CH32V004F6U1
+@@ -721,14 +748,16 @@ void GPIO_IPD_Unused(void)
+                                          |GPIO_Pin_6|GPIO_Pin_7;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOA, &GPIO_InitStructure);
++#if defined(GPIOB_BASE) // MxRD 250625: V002 and V004 have no port B
+             GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1|GPIO_Pin_2\
+                                          |GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_5\
+                                          |GPIO_Pin_6;
+             GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPD;
+             GPIO_Init(GPIOB, &GPIO_InitStructure);
++#endif
+             break;
+         }
+-
++#endif //  defined(CH32VM00X-variant)
+         default:
+         {
+             break;
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
+index 38e5602..fe20ab4 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
+@@ -59,11 +59,13 @@ void USART_DeInit(USART_TypeDef *USARTx)
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_USART1, ENABLE);
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_USART1, DISABLE);
+     }
++#if defined(USART2)   // MxRD 250710: V002 and V004 have no USART2
+     if(USARTx == USART2)
+     {
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_USART2, ENABLE);
+         RCC_PB2PeriphResetCmd(RCC_PB2Periph_USART2, DISABLE);
+     }
++#endif
+ }
+ 
+ /*********************************************************************

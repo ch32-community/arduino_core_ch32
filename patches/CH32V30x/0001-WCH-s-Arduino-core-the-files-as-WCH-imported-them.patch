@@ -1,0 +1,343 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <temperslee001@gmail.com>
+Date: Wed, 26 Jul 2023 17:13:31 +0800
+Subject: [PATCH 1/6] WCH's Arduino core: the files as WCH imported them
+
+WCH (openwch/arduino_core_ch32, 2023-07-26, "add V10x and V30x") took
+these files from an EVT release and adapted them for Arduino. This is
+how they differ from wch/ch32v30x/V2.2: WCH's Arduino changes, and where
+WCH took another release than the tag's, that release's differences too.
+
+Changed: SRC/Debug/debug.c, SRC/Ld/Link.ld,
+SRC/Peripheral/src/ch32v30x_gpio.c, SRC/Peripheral/src/ch32v30x_tim.c,
+SRC/Startup/startup_ch32v30x_D8.S, SRC/Startup/startup_ch32v30x_D8C.S
+
+Core commit: 29c76add9baf
+
+diff --git a/system/CH32V30x/SRC/Debug/debug.c b/system/CH32V30x/SRC/Debug/debug.c
+index 5e647d2..0abd731 100644
+--- a/system/CH32V30x/SRC/Debug/debug.c
++++ b/system/CH32V30x/SRC/Debug/debug.c
+@@ -152,6 +152,8 @@ void USART_Printf_Init(uint32_t baudrate)
+  *
+  * @return  size: Data length
+  */
++
++#if 1
+ __attribute__((used)) int _write(int fd, char *buf, int size)
+ {
+     int i;
+@@ -172,6 +174,7 @@ __attribute__((used)) int _write(int fd, char *buf, int size)
+ 
+     return size;
+ }
++#endif
+ 
+ /*********************************************************************
+  * @fn      _sbrk
+@@ -193,5 +196,6 @@ __attribute__((used)) void *_sbrk(ptrdiff_t incr)
+     return curbrk - incr;
+ }
+ 
+-
++void _fini() {}
++void _init() {}
+ 
+diff --git a/system/CH32V30x/SRC/Ld/Link.ld b/system/CH32V30x/SRC/Ld/Link.ld
+index 18fbda6..552c2c4 100644
+--- a/system/CH32V30x/SRC/Ld/Link.ld
++++ b/system/CH32V30x/SRC/Ld/Link.ld
+@@ -23,8 +23,8 @@ MEMORY
+    FLASH-256K + RAM-64K  
+    FLASH-288K + RAM-32K  
+ */
+-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 288K
+-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 32K
++	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 256K
++	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
+ }
+ 
+ 
+diff --git a/system/CH32V30x/SRC/Peripheral/src/ch32v30x_gpio.c b/system/CH32V30x/SRC/Peripheral/src/ch32v30x_gpio.c
+index 8f2f89f..b947940 100644
+--- a/system/CH32V30x/SRC/Peripheral/src/ch32v30x_gpio.c
++++ b/system/CH32V30x/SRC/Peripheral/src/ch32v30x_gpio.c
+@@ -566,235 +566,3 @@ void GPIO_ETH_MediaInterfaceConfig(uint32_t GPIO_ETH_MediaInterface)
+         AFIO->PCFR1 &= ~(1 << 23);
+     }
+ }
+-/*********************************************************************
+- * @fn      GPIO_IPD_Unused
+- *
+- * @brief   Configure unused GPIO as input pull-down.
+- *
+- * @param   none
+- *
+- * @return  none
+- */
+-void GPIO_IPD_Unused(void)
+-{
+-    GPIO_InitTypeDef GPIO_InitStructure = {0};
+-    uint32_t chip = 0;
+-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOC|\
+-                           RCC_APB2Periph_GPIOD | RCC_APB2Periph_GPIOE, ENABLE);
+-    chip =  *( uint32_t * )0x1FFFF704 & (~0x000000F0);
+-    switch(chip)
+-    {
+-        case 0x30330504:     //CH32V303CBT6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOC, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin =  GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30320504:     //CH32V303RBT6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_8\
+-                                          |GPIO_Pin_9|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30310504:     //CH32V303RCT6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_8\
+-                                          |GPIO_Pin_9|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30520508:     //CH32V305FBP6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_2\
+-                                         |GPIO_Pin_3|GPIO_Pin_4\
+-                                         |GPIO_Pin_6|GPIO_Pin_7\
+-                                         |GPIO_Pin_10|GPIO_Pin_11\
+-                                         |GPIO_Pin_12|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOA, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                         |GPIO_Pin_2|GPIO_Pin_3\
+-                                         |GPIO_Pin_4|GPIO_Pin_5\
+-                                         |GPIO_Pin_8|GPIO_Pin_9;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOB, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                         |GPIO_Pin_2|GPIO_Pin_3\
+-                                         |GPIO_Pin_4|GPIO_Pin_5\
+-                                         |GPIO_Pin_10|GPIO_Pin_11\
+-                                         |GPIO_Pin_12|GPIO_Pin_13\
+-                                         |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOC, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                         |GPIO_Pin_2|GPIO_Pin_3\
+-                                         |GPIO_Pin_4|GPIO_Pin_5\
+-                                         |GPIO_Pin_6|GPIO_Pin_7\
+-                                         |GPIO_Pin_8|GPIO_Pin_9\
+-                                         |GPIO_Pin_10|GPIO_Pin_11\
+-                                         |GPIO_Pin_12|GPIO_Pin_13\
+-                                         |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                         |GPIO_Pin_2|GPIO_Pin_3\
+-                                         |GPIO_Pin_4|GPIO_Pin_5\
+-                                         |GPIO_Pin_6|GPIO_Pin_7\
+-                                         |GPIO_Pin_8|GPIO_Pin_9\
+-                                         |GPIO_Pin_10|GPIO_Pin_11\
+-                                         |GPIO_Pin_12|GPIO_Pin_13\
+-                                         |GPIO_Pin_14|GPIO_Pin_15;
+-
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30500508:     //CH32V305RBT6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_8\
+-                                          |GPIO_Pin_9|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-          case 0x30710508:     //CH32V307RCT6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_8\
+-                                          |GPIO_Pin_9|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_2|GPIO_Pin_3\
+-                                          |GPIO_Pin_4|GPIO_Pin_5\
+-                                          |GPIO_Pin_6|GPIO_Pin_7\
+-                                          |GPIO_Pin_8|GPIO_Pin_9\
+-                                          |GPIO_Pin_10|GPIO_Pin_11\
+-                                          |GPIO_Pin_12|GPIO_Pin_13\
+-                                          |GPIO_Pin_14|GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30730508:     //CH32V307WCU6
+-        {
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_1\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOD, &GPIO_InitStructure);
+-            GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1|GPIO_Pin_2\
+-                                          |GPIO_Pin_3|GPIO_Pin_4\
+-                                          |GPIO_Pin_5|GPIO_Pin_6\
+-                                          |GPIO_Pin_7|GPIO_Pin_8\
+-                                          |GPIO_Pin_9|GPIO_Pin_10\
+-                                          |GPIO_Pin_11|GPIO_Pin_12\
+-                                          |GPIO_Pin_13|GPIO_Pin_14\
+-                                          |GPIO_Pin_15;
+-            GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
+-            GPIO_Init(GPIOE, &GPIO_InitStructure);
+-            break;
+-        }
+-        case 0x30700508:     //CH32V307VCT6
+-        {        
+-            break;
+-        }
+-        case 0x30300504:     //CH32V303VCT6
+-        {        
+-            break;
+-        }
+-        default:
+-        {
+-            break;
+-        }
+-
+-    }
+-
+-}
+diff --git a/system/CH32V30x/SRC/Peripheral/src/ch32v30x_tim.c b/system/CH32V30x/SRC/Peripheral/src/ch32v30x_tim.c
+index b257aaf..7ca216e 100644
+--- a/system/CH32V30x/SRC/Peripheral/src/ch32v30x_tim.c
++++ b/system/CH32V30x/SRC/Peripheral/src/ch32v30x_tim.c
+@@ -526,7 +526,7 @@ void TIM_Cmd(TIM_TypeDef *TIMx, FunctionalState NewState)
+  *
+  * @brief   Enables or disables the TIM peripheral Main Outputs.
+  *
+- * @param   TIMx - where x can be 1/8/9/10 to select the TIM peripheral.
++ * @param   TIMx - where x can be 1 to 4 to select the TIM peripheral.
+  *          NewState - ENABLE or DISABLE.
+  *
+  * @return  none
+diff --git a/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8.S b/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8.S
+index 4bb92e4..72b0209 100644
+--- a/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8.S
++++ b/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8.S
+@@ -361,6 +361,10 @@ handle_reset:
+     ori t0, t0, 3
+ 	csrw mtvec, t0
+ 
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+     jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0
+diff --git a/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8C.S b/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8C.S
+index 582c16c..2b526c2 100644
+--- a/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8C.S
++++ b/system/CH32V30x/SRC/Startup/startup_ch32v30x_D8C.S
+@@ -381,6 +381,10 @@ handle_reset:
+     ori t0, t0, 3           
+ 	csrw mtvec, t0
+ 
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+     jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0

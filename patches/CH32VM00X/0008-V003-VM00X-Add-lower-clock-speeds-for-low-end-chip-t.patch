@@ -1,0 +1,166 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: dfleck <dfleck@ieee.org>
+Date: Sun, 22 Nov 2026 05:27:38 -0800
+Subject: [PATCH 8/8] [V003] [VM00X] Add lower clock speeds for "low end" chip
+ to conserve power (#163)
+
+Note: to see new boards.txt options in the IDE, clear it's cache and restart the IDE.
+
+* Compile time warnings regarding I2C/UART when using slow processor clocks. Add warning for higher UART speeds on a 1.5MHz clock
+* Improved resolution of delayMicroseconds for 1.5MHz clock
+* Update system/CH32VM00X/USER/system_ch32v00X.c
+* Improve baud rate calculation precision and simplify code.
+* [VM00X] Disabled 1.5MHz option because of openocd upload problems at this speed.
+* Updated system clock configuration for various frequencies by resetting the HPRE bits and setting the appropriate division factors.
+
+Core commit: bda7cbc439b1
+
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
+index fe20ab4..aeca87b 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_usart.c
+@@ -84,8 +84,7 @@ void USART_DeInit(USART_TypeDef *USARTx)
+ void USART_Init(USART_TypeDef *USARTx, USART_InitTypeDef *USART_InitStruct)
+ {
+     uint32_t          tmpreg = 0x00, apbclock = 0x00;
+-    uint32_t          integerdivider = 0x00;
+-    uint32_t          fractionaldivider = 0x00;
++    uint32_t          baud = 0x00;
+     uint32_t          usartxbase = 0;
+     RCC_ClocksTypeDef RCC_ClocksStatus;
+ 
+@@ -121,15 +120,8 @@ void USART_Init(USART_TypeDef *USARTx, USART_InitTypeDef *USART_InitStruct)
+         apbclock = RCC_ClocksStatus.PCLK1_Frequency;
+     }
+ 
+-    integerdivider = ((25 * apbclock) / (4 * (USART_InitStruct->USART_BaudRate)));
+-
+-    tmpreg = (integerdivider / 100) << 4;
+-
+-    fractionaldivider = integerdivider - (100 * (tmpreg >> 4));
+-
+-    tmpreg |= ((((fractionaldivider * 16) + 50) / 100)) & ((uint8_t)0x0F);
+-
+-    USARTx->BRR = (uint16_t)tmpreg;
++    baud = USART_InitStruct->USART_BaudRate;
++    USARTx->BRR = (uint16_t)((apbclock + (baud >> 1)) / baud);
+ }
+ 
+ /*********************************************************************
+diff --git a/system/CH32VM00X/USER/system_ch32v00X.c b/system/CH32VM00X/USER/system_ch32v00X.c
+index 02a9969..7f9a01b 100644
+--- a/system/CH32VM00X/USER/system_ch32v00X.c
++++ b/system/CH32VM00X/USER/system_ch32v00X.c
+@@ -25,7 +25,11 @@
+ //#define SYSCLK_FREQ_48MHz_HSE   48000000
+ 
+ /* Clock Definitions */
+-#ifdef SYSCLK_FREQ_8MHz_HSI
++#ifdef SYSCLK_FREQ_1_5MHz_HSI
++  uint32_t SystemCoreClock         = SYSCLK_FREQ_1_5MHz_HSI;       /* System Clock Frequency (Core Clock) */
++#elif defined SYSCLK_FREQ_4MHz_HSI
++  uint32_t SystemCoreClock         = SYSCLK_FREQ_4MHz_HSI;         /* System Clock Frequency (Core Clock) */
++#elif defined SYSCLK_FREQ_8MHz_HSI
+   uint32_t SystemCoreClock         = SYSCLK_FREQ_8MHz_HSI;          /* System Clock Frequency (Core Clock) */
+ #elif defined SYSCLK_FREQ_24MHz_HSI
+   uint32_t SystemCoreClock         = SYSCLK_FREQ_24MHz_HSI;        /* System Clock Frequency (Core Clock) */
+@@ -47,7 +51,11 @@ __I uint8_t HBPrescTable[16] = {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8};
+ /* system_private_function_proto_types */
+ static void SetSysClock(void);
+ 
+-#ifdef SYSCLK_FREQ_8MHz_HSI
++#ifdef SYSCLK_FREQ_1_5MHz_HSI
++  static void SetSysClockTo_1_5MHz_HSI(void);
++#elif defined SYSCLK_FREQ_4MHz_HSI
++  static void SetSysClockTo_4MHz_HSI(void);
++#elif defined SYSCLK_FREQ_8MHz_HSI
+   static void SetSysClockTo_8MHz_HSI(void);
+ #elif defined SYSCLK_FREQ_24MHz_HSI
+   static void SetSysClockTo_24MHz_HSI(void);
+@@ -156,8 +164,13 @@ GPIOD->CFGLR&=(~0xF0);
+ GPIOD->CFGLR|=0x80;
+ GPIOD->BSHR =0x2;
+ GPIO_IPD_Unused();
+-#ifdef SYSCLK_FREQ_8MHz_HSI
+-    SetSysClockTo_8MHz_HSI();
++
++#ifdef SYSCLK_FREQ_1_5MHz_HSI
++    SetSysClockTo_1_5MHz_HSI();
++#elif defined SYSCLK_FREQ_4MHz_HSI
++    SetSysClockTo_4MHz_HSI();
++#elif defined SYSCLK_FREQ_8MHz_HSI
++	SetSysClockTo_8MHz_HSI();
+ #elif defined SYSCLK_FREQ_24MHz_HSI
+     SetSysClockTo_24MHz_HSI();
+ #elif defined SYSCLK_FREQ_48MHz_HSI
+@@ -176,7 +189,45 @@ GPIO_IPD_Unused();
+ }
+ 
+ 
+-#ifdef SYSCLK_FREQ_8MHz_HSI
++#ifdef SYSCLK_FREQ_1_5MHz_HSI
++
++/*********************************************************************
++ * @fn      SetSysClockTo_1_5MHz_HSI
++ *
++ * @brief   Sets HSI as System clock source and configure HCLK, PCLK2 and PCLK1 prescalers.
++ *
++ * @return  none
++ */
++static void SetSysClockTo_1_5MHz_HSI(void)
++{
++	RCC->CFGR0 &= ~(RCC_HPRE);
++    RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV16;
++
++	/* Flash 0 wait state */
++    FLASH->ACTLR &= (uint32_t)((uint32_t)~FLASH_ACTLR_LATENCY);
++    FLASH->ACTLR |= (uint32_t)FLASH_ACTLR_LATENCY_0;
++}
++
++#elif defined SYSCLK_FREQ_4MHz_HSI
++
++/*********************************************************************
++ * @fn      SetSysClockTo_4MHz_HSI
++ *
++ * @brief   Sets HSI as System clock source and configure HCLK, PCLK2 and PCLK1 prescalers.
++ *
++ * @return  none
++ */
++static void SetSysClockTo_4MHz_HSI(void)
++{
++	RCC->CFGR0 &= ~(RCC_HPRE);
++    RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV6;
++	
++    /* Flash 0 wait state */
++    FLASH->ACTLR &= (uint32_t)((uint32_t)~FLASH_ACTLR_LATENCY);
++    FLASH->ACTLR |= (uint32_t)FLASH_ACTLR_LATENCY_0;
++}
++
++#elif defined SYSCLK_FREQ_8MHz_HSI
+ 
+ /*********************************************************************
+  * @fn      SetSysClockTo_8MHz_HSI
+@@ -188,6 +239,7 @@ GPIO_IPD_Unused();
+ static void SetSysClockTo_8MHz_HSI(void)
+ {
+     /* HCLK = SYSCLK = PB1 */
++	RCC->CFGR0 &= ~(RCC_HPRE);
+     RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV3;
+ 
+     /* Flash 0 wait state */
+@@ -206,6 +258,7 @@ static void SetSysClockTo_8MHz_HSI(void)
+ static void SetSysClockTo_24MHz_HSI(void)
+ {
+     /* HCLK = SYSCLK = PB1 */
++	RCC->CFGR0 &= ~(RCC_HPRE);
+     RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV1;
+ 
+     /* Flash 1 wait state */
+@@ -225,6 +278,7 @@ static void SetSysClockTo_24MHz_HSI(void)
+ static void SetSysClockTo_48MHz_HSI(void)
+ {
+     /* HCLK = SYSCLK = PB1 */
++	RCC->CFGR0 &= ~(RCC_HPRE);
+     RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV1;
+ 
+     /* PLL configuration: PLLCLK = HSI * 2 = 48 MHz */

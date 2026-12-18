@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ha Thach <thach@tinyusb.org>
+Date: Tue, 25 Jun 2024 16:50:44 +0700
+Subject: [PATCH 04/11] Add ch32v203g6 evt, correct define linker script flash
+ size, ram size for variants (#128)
+
+* allow to define linker: flash_size, ram_size (and stack size), correctly define these using maximum_size and maximum_data_size
+
+* - fix v203C6 RAM size, correct is 10K
+- add new variant v203G6 EVT
+
+Core commit: 92beac390cc5
+
+diff --git a/system/CH32V20x/SRC/Ld/Link.ld b/system/CH32V20x/SRC/Ld/Link.ld
+index 468a642..1b88855 100644
+--- a/system/CH32V20x/SRC/Ld/Link.ld
++++ b/system/CH32V20x/SRC/Ld/Link.ld
+@@ -1,7 +1,9 @@
+-ENTRY( _start )
++__flash_size = DEFINED(__FLASH_SIZE) ? __FLASH_SIZE : 64K;
++__ram_size = DEFINED(__RAM_SIZE) ? __RAM_SIZE : 20K;
++__stack_size = DEFINED(__STACK_SIZE) ? __STACK_SIZE : 2048;
+ 
+-__stack_size = 2048;
+ 
++ENTRY( _start )
+ PROVIDE( _stack_size = __stack_size );
+ 
+ 
+@@ -15,8 +17,8 @@ MEMORY
+ 
+ /* CH32V20x_D6 - CH32V203K8-CH32V203C8-CH32V203G8-CH32V203F8 */
+ /**/
+-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 64K
+-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
++	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = __flash_size
++	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = __ram_size
+  
+   
+ /* CH32V20x_D8 - CH32V203RB

@@ -1,0 +1,586 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <temperslee001@gmail.com>
+Date: Tue, 30 May 2023 17:55:50 +0800
+Subject: [PATCH 01/11] WCH's Arduino core: the files as WCH imported them
+
+WCH (openwch/arduino_core_ch32, 2023-05-30, "first release") took these
+files from an EVT release and adapted them for Arduino. This is how they
+differ from wch/ch32v20x/2023-02-01-b79c6ac: WCH's Arduino changes, and
+where WCH took another release than the tag's, that release's
+differences too.
+
+Changed: SRC/Core/core_riscv.c, SRC/Core/core_riscv.h,
+SRC/Debug/debug.c, SRC/Debug/debug.h, SRC/Ld/Link.ld,
+SRC/Peripheral/inc/ch32v20x.h, SRC/Peripheral/src/ch32v20x_usart.c,
+SRC/Startup/startup_ch32v20x_D6.S, SRC/Startup/startup_ch32v20x_D8.S,
+SRC/Startup/startup_ch32v20x_D8W.S, USER/ch32v20x_conf.h,
+USER/ch32v20x_it.c, USER/ch32v20x_it.h, USER/system_ch32v20x.c
+
+Core commit: 098b046860f3
+
+diff --git a/system/CH32V20x/SRC/Core/core_riscv.c b/system/CH32V20x/SRC/Core/core_riscv.c
+index 00575df..4bb9cf3 100644
+--- a/system/CH32V20x/SRC/Core/core_riscv.c
++++ b/system/CH32V20x/SRC/Core/core_riscv.c
+@@ -88,6 +88,34 @@ void __set_MISA(uint32_t value)
+   __ASM volatile ("csrw misa, %0" : : "r" (value) );
+ }
+ 
++/*********************************************************************
++ * @fn      __get_MIE
++ *
++ * @brief   Return the Machine Interrupt Enable Register
++ *
++ * @return  mie value
++ */
++uint32_t __get_MIE(void)
++{
++  uint32_t result;
++
++  __ASM volatile ( "csrr %0," "mie" : "=r" (result) );
++  return (result);
++}
++
++/*********************************************************************
++ * @fn      __set_MISA
++ *
++ * @brief   Set the Machine ISA Register
++ *
++ * @param   value  - set mie value
++ *
++ * @return  none
++ */
++void __set_MIE(uint32_t value)
++{
++  __ASM volatile ("csrw mie, %0" : : "r" (value) );
++}
+ 
+ /*********************************************************************
+  * @fn      __get_MTVEC
+diff --git a/system/CH32V20x/SRC/Core/core_riscv.h b/system/CH32V20x/SRC/Core/core_riscv.h
+index 647a123..b07815c 100644
+--- a/system/CH32V20x/SRC/Core/core_riscv.h
++++ b/system/CH32V20x/SRC/Core/core_riscv.h
+@@ -347,6 +347,8 @@ extern uint32_t __get_MSTATUS(void);
+ extern void __set_MSTATUS(uint32_t value);
+ extern uint32_t __get_MISA(void);
+ extern void __set_MISA(uint32_t value);
++extern uint32_t __get_MIE(void);
++extern void __set_MIE(uint32_t value);
+ extern uint32_t __get_MTVEC(void);
+ extern void __set_MTVEC(uint32_t value);
+ extern uint32_t __get_MSCRATCH(void);
+diff --git a/system/CH32V20x/SRC/Debug/debug.c b/system/CH32V20x/SRC/Debug/debug.c
+index 6eabc7a..d399fdd 100644
+--- a/system/CH32V20x/SRC/Debug/debug.c
++++ b/system/CH32V20x/SRC/Debug/debug.c
+@@ -147,6 +147,10 @@ void USART_Printf_Init(uint32_t baudrate)
+  *
+  * @return  size: Data length
+  */
++
++
++#if 0 
++//this is not necessary for arduino
+ __attribute__((used))
+ int _write(int fd, char *buf, int size)
+ {
+@@ -167,6 +171,7 @@ int _write(int fd, char *buf, int size)
+ 
+     return size;
+ }
++#endif
+ 
+ /*********************************************************************
+  * @fn      _sbrk
+@@ -188,7 +193,5 @@ void *_sbrk(ptrdiff_t incr)
+     return curbrk - incr;
+ }
+ 
+-void _fini(){}
+-void _init(){}
+-
+-
++void _fini() {}
++void _init() {}
+\ No newline at end of file
+diff --git a/system/CH32V20x/SRC/Debug/debug.h b/system/CH32V20x/SRC/Debug/debug.h
+index e0a6be2..69f2ed2 100644
+--- a/system/CH32V20x/SRC/Debug/debug.h
++++ b/system/CH32V20x/SRC/Debug/debug.h
+@@ -11,13 +11,15 @@
+ #ifndef __DEBUG_H
+ #define __DEBUG_H
+ 
+-#include "stdio.h"
+-#include "ch32v20x.h"
+-
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
++#include "ch32v20x.h"
++#include "stdio.h"
++
++
++
+ /* UART Printf Definition */
+ #define DEBUG_UART1    1
+ #define DEBUG_UART2    2
+@@ -25,7 +27,7 @@ extern "C" {
+ 
+ /* DEBUG UATR Definition */
+ #define DEBUG          DEBUG_UART1
+-//#define DEBUG   DEBUG_UART2
++// #define DEBUG   DEBUG_UART2
+ //#define DEBUG   DEBUG_UART3
+ 
+ void Delay_Init(void);
+diff --git a/system/CH32V20x/SRC/Ld/Link.ld b/system/CH32V20x/SRC/Ld/Link.ld
+index 4216f66..468a642 100644
+--- a/system/CH32V20x/SRC/Ld/Link.ld
++++ b/system/CH32V20x/SRC/Ld/Link.ld
+@@ -11,12 +11,13 @@ MEMORY
+ /*
+ 	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 32K
+ 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 10K
+-*/
++*/ 
+ 
+ /* CH32V20x_D6 - CH32V203K8-CH32V203C8-CH32V203G8-CH32V203F8 */
++/**/
+ 	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 64K
+ 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 20K
+-
++ 
+   
+ /* CH32V20x_D8 - CH32V203RB
+    CH32V20x_D8W - CH32V208x
+@@ -24,12 +25,10 @@ MEMORY
+    FLASH-128K + RAM-64K
+    FLASH-144K + RAM-48K
+    FLASH-160K + RAM-32K
+-*/
+-/*
++
+ 	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 160K
+ 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 32K
+ */
+-
+ }
+ 
+ 
+@@ -58,8 +57,6 @@ SECTIONS
+ 		*(.text.*)
+ 		*(.rodata)
+ 		*(.rodata*)
+-		*(.glue_7)
+-		*(.glue_7t)
+ 		*(.gnu.linkonce.t.*)
+ 		. = ALIGN(4);
+ 	} >FLASH AT>FLASH 
+diff --git a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
+index a42a06d..ef111a1 100644
+--- a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
++++ b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
+@@ -779,8 +779,8 @@ typedef struct
+ #define GPIOC_BASE                              (APB2PERIPH_BASE + 0x1000)
+ #define GPIOD_BASE                              (APB2PERIPH_BASE + 0x1400)
+ #define GPIOE_BASE                              (APB2PERIPH_BASE + 0x1800)
+-#define GPIOF_BASE                              (APB2PERIPH_BASE + 0x1C00)
+-#define GPIOG_BASE                              (APB2PERIPH_BASE + 0x2000)
++//#define GPIOF_BASE                              (APB2PERIPH_BASE + 0x1C00)
++//#define GPIOG_BASE                              (APB2PERIPH_BASE + 0x2000)
+ #define ADC1_BASE                               (APB2PERIPH_BASE + 0x2400)
+ #define ADC2_BASE                               (APB2PERIPH_BASE + 0x2800)
+ #define TIM1_BASE                               (APB2PERIPH_BASE + 0x2C00)
+diff --git a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_usart.c b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_usart.c
+index b9c53c3..4985fef 100644
+--- a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_usart.c
++++ b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_usart.c
+@@ -258,6 +258,7 @@ void USART_Cmd(USART_TypeDef *USARTx, FunctionalState NewState)
+  *
+  * @param   USARTx - where x can be 1, 2, 3 to select the USART peripheral.
+  *          USART_IT - specifies the USART interrupt sources to be enabled or disabled.
++ *            USART_IT_CTS - CTS change interrupt.
+  *            USART_IT_LBD - LIN Break detection interrupt.
+  *            USART_IT_TXE - Transmit Data Register empty interrupt.
+  *            USART_IT_TC - Transmission complete interrupt.
+@@ -274,6 +275,9 @@ void USART_ITConfig(USART_TypeDef *USARTx, uint16_t USART_IT, FunctionalState Ne
+     uint32_t usartreg = 0x00, itpos = 0x00, itmask = 0x00;
+     uint32_t usartxbase = 0x00;
+ 
++    if(USART_IT == USART_IT_CTS)
++    {
++    }
+ 
+     usartxbase = (uint32_t)USARTx;
+     usartreg = (((uint8_t)USART_IT) >> 0x05);
+@@ -656,6 +660,7 @@ void USART_IrDACmd(USART_TypeDef *USARTx, FunctionalState NewState)
+  *
+  * @param   USARTx - where x can be 1, 2, 3 to select the USART peripheral.
+  *          USART_FLAG - specifies the flag to check.
++ *            USART_FLAG_CTS - CTS Change flag.
+  *            USART_FLAG_LBD - LIN Break detection flag.
+  *            USART_FLAG_TXE - Transmit data register empty flag.
+  *            USART_FLAG_TC - Transmission Complete flag.
+@@ -672,6 +677,9 @@ FlagStatus USART_GetFlagStatus(USART_TypeDef *USARTx, uint16_t USART_FLAG)
+ {
+     FlagStatus bitstatus = RESET;
+ 
++    if(USART_FLAG == USART_FLAG_CTS)
++    {
++    }
+ 
+     if((USARTx->STATR & USART_FLAG) != (uint16_t)RESET)
+     {
+@@ -691,6 +699,7 @@ FlagStatus USART_GetFlagStatus(USART_TypeDef *USARTx, uint16_t USART_FLAG)
+  *
+  * @param   USARTx - where x can be 1, 2, 3 to select the USART peripheral.
+  *          USART_FLAG - specifies the flag to clear.
++ *            USART_FLAG_CTS - CTS Change flag.
+  *            USART_FLAG_LBD - LIN Break detection flag.
+  *            USART_FLAG_TC - Transmission Complete flag.
+  *            USART_FLAG_RXNE - Receive data register not empty flag.
+@@ -699,6 +708,9 @@ FlagStatus USART_GetFlagStatus(USART_TypeDef *USARTx, uint16_t USART_FLAG)
+  */
+ void USART_ClearFlag(USART_TypeDef *USARTx, uint16_t USART_FLAG)
+ {
++    if((USART_FLAG & USART_FLAG_CTS) == USART_FLAG_CTS)
++    {
++    }
+ 
+     USARTx->STATR = (uint16_t)~USART_FLAG;
+ }
+@@ -710,6 +722,7 @@ void USART_ClearFlag(USART_TypeDef *USARTx, uint16_t USART_FLAG)
+  *
+  * @param   USARTx - where x can be 1, 2, 3 to select the USART peripheral.
+  *          USART_IT - specifies the USART interrupt source to check.
++ *            USART_IT_CTS - CTS change interrupt.
+  *            USART_IT_LBD - LIN Break detection interrupt.
+  *            USART_IT_TXE - Tansmit Data Register empty interrupt.
+  *            USART_IT_TC - Transmission complete interrupt.
+@@ -728,6 +741,10 @@ ITStatus USART_GetITStatus(USART_TypeDef *USARTx, uint16_t USART_IT)
+     uint32_t bitpos = 0x00, itmask = 0x00, usartreg = 0x00;
+     ITStatus bitstatus = RESET;
+ 
++    if(USART_IT == USART_IT_CTS)
++    {
++    }
++
+     usartreg = (((uint8_t)USART_IT) >> 0x05);
+     itmask = USART_IT & IT_Mask;
+     itmask = (uint32_t)0x01 << itmask;
+@@ -768,6 +785,7 @@ ITStatus USART_GetITStatus(USART_TypeDef *USARTx, uint16_t USART_IT)
+  *
+  * @param   USARTx - where x can be 1, 2, 3 to select the USART peripheral.
+  *          USART_IT - specifies the interrupt pending bit to clear.
++ *            USART_IT_CTS - CTS change interrupt.
+  *            USART_IT_LBD - LIN Break detection interrupt.
+  *            USART_IT_TC - Transmission complete interrupt.
+  *            USART_IT_RXNE - Receive Data register not empty interrupt.
+@@ -778,6 +796,10 @@ void USART_ClearITPendingBit(USART_TypeDef *USARTx, uint16_t USART_IT)
+ {
+     uint16_t bitpos = 0x00, itmask = 0x00;
+ 
++    if(USART_IT == USART_IT_CTS)
++    {
++    }
++
+     bitpos = USART_IT >> 0x08;
+     itmask = ((uint16_t)0x01 << (uint16_t)bitpos);
+     USARTx->STATR = (uint16_t)~itmask;
+diff --git a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
+index 06f05a2..50de9cc 100644
+--- a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
++++ b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
+@@ -8,11 +8,11 @@
+ ;* Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ ;* SPDX-License-Identifier: Apache-2.0
+ ;*******************************************************************************/
+-
+ 	.section	.init,"ax",@progbits
+ 	.global	_start
+ 	.align	1
+ _start:
++	 
+ 	j	handle_reset
+ 	.word 0x00000013
+ 	.word 0x00000013
+@@ -256,7 +256,7 @@ handle_reset:
+     ori t0, t0, 3           
+ 	csrw mtvec, t0
+ 
+-	la a0,__libc_fini_array
++    la a0, __libc_fini_array
+     call atexit
+     call __libc_init_array
+ 
+diff --git a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8.S b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8.S
+index 6421842..8cdfe8b 100644
+--- a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8.S
++++ b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8.S
+@@ -5,9 +5,11 @@
+ ;* Date               : 2021/06/06
+ ;* Description        : CH32V203RB
+ ;*                    vector table for eclipse toolchain.
++;*********************************************************************************
+ ;* Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+-;* SPDX-License-Identifier: Apache-2.0
+-;*******************************************************************************/
++;* Attention: This software (modified or not) and binary are used for 
++;* microcontroller manufactured by Nanjing Qinheng Microelectronics.
++*******************************************************************************/
+ 
+ 	.section	.init,"ax",@progbits
+ 	.global	_start
+@@ -272,6 +274,10 @@ handle_reset:
+  	la t0, _vector_base
+     ori t0, t0, 3           
+ 	csrw mtvec, t0
++    
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
+ 
+     jal  SystemInit
+ 	la t0, main
+diff --git a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8W.S b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8W.S
+index 8bc314c..f1a7610 100644
+--- a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8W.S
++++ b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D8W.S
+@@ -5,9 +5,11 @@
+ ;* Date               : 2021/06/06
+ ;* Description        : CH32V208x
+ ;*                    vector table for eclipse toolchain.
++;*********************************************************************************
+ ;* Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+-;* SPDX-License-Identifier: Apache-2.0
+-;*******************************************************************************/
++;* Attention: This software (modified or not) and binary are used for 
++;* microcontroller manufactured by Nanjing Qinheng Microelectronics.
++*******************************************************************************/
+ 
+ 	.section	.init,"ax",@progbits
+ 	.global	_start
+@@ -277,6 +279,10 @@ handle_reset:
+     ori t0, t0, 3           
+ 	csrw mtvec, t0
+ 
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+     jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0
+diff --git a/system/CH32V20x/USER/ch32v20x_conf.h b/system/CH32V20x/USER/ch32v20x_conf.h
+index 6142fd8..05dffe6 100644
+--- a/system/CH32V20x/USER/ch32v20x_conf.h
++++ b/system/CH32V20x/USER/ch32v20x_conf.h
+@@ -10,6 +10,10 @@
+ #ifndef __CH32V20x_CONF_H
+ #define __CH32V20x_CONF_H
+ 
++#ifdef __cplusplus
++ extern "C" {
++#endif 
++
+ #include "ch32v20x_adc.h"
+ #include "ch32v20x_bkp.h"
+ #include "ch32v20x_can.h"
+@@ -31,6 +35,9 @@
+ #include "ch32v20x_it.h"
+ #include "ch32v20x_misc.h"
+ 
++#ifdef __cplusplus
++}
++#endif
+ 
+ #endif /* __CH32V20x_CONF_H */
+ 
+diff --git a/system/CH32V20x/USER/ch32v20x_it.c b/system/CH32V20x/USER/ch32v20x_it.c
+index a7249da..d5ad6f2 100644
+--- a/system/CH32V20x/USER/ch32v20x_it.c
++++ b/system/CH32V20x/USER/ch32v20x_it.c
+@@ -11,6 +11,8 @@
+ 
+ void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+ void HardFault_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
++void Ecall_U_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
++void Ecall_M_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+ 
+ /*********************************************************************
+  * @fn      NMI_Handler
+@@ -34,7 +36,40 @@ void HardFault_Handler(void)
+ {
+   while (1)
+   {
++    
+   }
+ }
+ 
+ 
++/*********************************************************************
++ * @fn      Ecall_U_Mode_Handler
++ *
++ * @brief   This function handles user mode ecall exception.
++ *
++ * @return  none
++ */
++void Ecall_U_Mode_Handler(void)
++{
++  while(1)
++  {
++    
++  }
++}
++
++/*********************************************************************
++ * @fn      Ecall_M_Mode_Handler
++ *
++ * @brief   This function handles mashine mode ecall exception.
++ *
++ * @return  none
++ */
++void Ecall_M_Mode_Handler(void)
++{
++  while(1)
++  {
++    
++  }
++}
++
++
++
+diff --git a/system/CH32V20x/USER/ch32v20x_it.h b/system/CH32V20x/USER/ch32v20x_it.h
+index eaac7e0..73094c1 100644
+--- a/system/CH32V20x/USER/ch32v20x_it.h
++++ b/system/CH32V20x/USER/ch32v20x_it.h
+@@ -10,9 +10,19 @@
+ #ifndef __CH32V20x_IT_H
+ #define __CH32V20x_IT_H
+ 
++#ifdef __cplusplus
++ extern "C" {
++#endif 
++
+ #include "debug.h"
+ 
+ 
++
++#ifdef __cplusplus
++}
++#endif
++
++
+ #endif /* __CH32V20x_IT_H */
+ 
+ 
+diff --git a/system/CH32V20x/USER/system_ch32v20x.c b/system/CH32V20x/USER/system_ch32v20x.c
+index 27f8bb2..ede285b 100644
+--- a/system/CH32V20x/USER/system_ch32v20x.c
++++ b/system/CH32V20x/USER/system_ch32v20x.c
+@@ -20,7 +20,7 @@
+ //#define SYSCLK_FREQ_48MHz_HSE  48000000
+ //#define SYSCLK_FREQ_56MHz_HSE  56000000
+ //#define SYSCLK_FREQ_72MHz_HSE  72000000
+-#define SYSCLK_FREQ_96MHz_HSE  96000000
++//#define SYSCLK_FREQ_96MHz_HSE  96000000
+ //#define SYSCLK_FREQ_120MHz_HSE  120000000
+ //#define SYSCLK_FREQ_144MHz_HSE  144000000
+ //#define SYSCLK_FREQ_HSI    HSI_VALUE
+@@ -29,7 +29,7 @@
+ //#define SYSCLK_FREQ_72MHz_HSI  72000000
+ //#define SYSCLK_FREQ_96MHz_HSI  96000000
+ //#define SYSCLK_FREQ_120MHz_HSI  120000000
+-//#define SYSCLK_FREQ_144MHz_HSI  144000000
++#define SYSCLK_FREQ_144MHz_HSI  144000000
+ 
+ /* Clock Definitions */
+ #ifdef SYSCLK_FREQ_HSE
+@@ -279,11 +279,7 @@ static void SetSysClockToHSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV1;
+     
+-    /* Select HSE as system clock source
+-     *  CH32V20x_D6 (HSE=8MHZ)
+-     *  CH32V20x_D8 (HSE=32MHZ)
+-     *  CH32V20x_D8W (HSE=32MHZ)
+-     */
++    /* Select HSE as system clock source */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_SW));
+     RCC->CFGR0 |= (uint32_t)RCC_SW_HSE;    
+ 
+@@ -340,10 +336,7 @@ static void SetSysClockTo48_HSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+ 
+-    /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 6 = 48 MHz (HSE=8MHZ)
+-     *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 6 = 48 MHz (HSE=32MHZ)
+-     *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/4 * 6 = 48 MHz (HSE=32MHZ)
+-     */
++    /*  PLL configuration: PLLCLK = HSE * 6 = 48 MHz */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_PLLSRC | RCC_PLLXTPRE | RCC_PLLMULL));
+ 
+      RCC->CFGR0 |= (uint32_t)(RCC_PLLSRC_HSE | RCC_PLLXTPRE_HSE | RCC_PLLMULL6);
+@@ -411,10 +404,7 @@ static void SetSysClockTo56_HSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+   
+-    /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 7 = 56 MHz (HSE=8MHZ)
+-     *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 7 = 56 MHz (HSE=32MHZ)
+-     *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/4 * 7 = 56 MHz (HSE=32MHZ)
+-     */
++    /* PLL configuration: PLLCLK = HSE * 7 = 56 MHz */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_PLLSRC | RCC_PLLXTPRE | RCC_PLLMULL));
+ 
+     RCC->CFGR0 |= (uint32_t)(RCC_PLLSRC_HSE | RCC_PLLXTPRE_HSE | RCC_PLLMULL7);
+@@ -483,10 +473,7 @@ static void SetSysClockTo72_HSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+  
+-    /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 9 = 72 MHz (HSE=8MHZ)
+-     *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 9 = 72 MHz (HSE=32MHZ)
+-     *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/4 * 9 = 72 MHz (HSE=32MHZ)
+-     */
++    /*  PLL configuration: PLLCLK = HSE * 9 = 72 MHz */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_PLLSRC | RCC_PLLXTPRE |
+                                         RCC_PLLMULL));
+ 
+@@ -556,10 +543,7 @@ static void SetSysClockTo96_HSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+ 
+-    /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 12 = 96 MHz (HSE=8MHZ)
+-     *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 12 = 96 MHz (HSE=32MHZ)
+-     *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/4 * 12 = 96 MHz (HSE=32MHZ)
+-     */
++    /*  PLL configuration: PLLCLK = HSE * 12 = 96 MHz */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_PLLSRC | RCC_PLLXTPRE |
+                                         RCC_PLLMULL));
+ 
+@@ -635,10 +619,7 @@ static void SetSysClockTo120_HSE(void)
+         /* PCLK1 = HCLK */
+         RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+ 
+-        /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 15 = 120 MHz (HSE=8MHZ)
+-         *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 15 = 120 MHz (HSE=32MHZ)
+-         *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/2 * 15 = 240 MHz (HSE=32MHZ)
+-         */
++        /*  PLL configuration: PLLCLK = HSE * 15 = 120 MHz */
+         RCC->CFGR0 &= (uint32_t)((uint32_t) ~(RCC_PLLSRC | RCC_PLLXTPRE |
+                                               RCC_PLLMULL));
+ 
+@@ -706,10 +687,7 @@ static void SetSysClockTo144_HSE(void)
+     /* PCLK1 = HCLK */
+     RCC->CFGR0 |= (uint32_t)RCC_PPRE1_DIV2;
+ 
+-    /*  CH32V20x_D6-PLL configuration: PLLCLK = HSE * 18 = 144 MHz (HSE=8MHZ)
+-     *  CH32V20x_D8-PLL configuration: PLLCLK = HSE/4 * 18 = 144 MHz (HSE=32MHZ)
+-     *  CH32V20x_D8W-PLL configuration: PLLCLK = HSE/4 * 18 = 144 MHz (HSE=32MHZ)
+-     */
++    /*  PLL configuration: PLLCLK = HSE * 18 = 144 MHz */
+     RCC->CFGR0 &= (uint32_t)((uint32_t)~(RCC_PLLSRC | RCC_PLLXTPRE |
+                                         RCC_PLLMULL));
+ 

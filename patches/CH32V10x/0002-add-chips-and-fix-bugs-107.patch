@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <124117623+TianpeiLee@users.noreply.github.com>
+Date: Mon, 3 Jun 2024 11:21:20 +0800
+Subject: [PATCH 2/6] add chips and fix bugs (#107)
+
+1.add ch32v10x and ch32v00X(002/4/5/6/7)
+2.fix some bugs
+
+Core commit: 3c67f6b3ffd2
+
+diff --git a/system/CH32V10x/USER/system_ch32v10x.c b/system/CH32V10x/USER/system_ch32v10x.c
+index edec2a2..4629c5c 100644
+--- a/system/CH32V10x/USER/system_ch32v10x.c
++++ b/system/CH32V10x/USER/system_ch32v10x.c
+@@ -19,7 +19,7 @@
+ //#define SYSCLK_FREQ_HSE    HSE_VALUE
+ //#define SYSCLK_FREQ_48MHz_HSE  48000000
+ //#define SYSCLK_FREQ_56MHz_HSE  56000000
+-#define SYSCLK_FREQ_72MHz_HSE  72000000
++// #define SYSCLK_FREQ_72MHz_HSE  72000000
+ //#define SYSCLK_FREQ_HSI    HSI_VALUE
+ //#define SYSCLK_FREQ_48MHz_HSI  48000000
+ //#define SYSCLK_FREQ_56MHz_HSI  56000000

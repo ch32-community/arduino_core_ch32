@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: medtty <doussm101@gmail.com>
+Date: Mon, 2 Nov 2026 21:55:00 +0800
+Subject: [PATCH 6/6] [openwch] - V10x: add __enable_irq/__disable_irq and run
+ main() in machine mode
+
+- V10x: add __enable_irq / __disable_irq
+- V10x: run main() in Machine mode so interrupts can be switched off
+- V10x: add a "memory" clobber to __enable_irq() / __disable_irq()
+
+Core commit: 9a234585f78c (449814e620dc, f1277c0bdc82, 2ee065a068c5)
+
+diff --git a/system/CH32V10x/SRC/Core/core_riscv.h b/system/CH32V10x/SRC/Core/core_riscv.h
+index e3b7fac..dbc4e6d 100644
+--- a/system/CH32V10x/SRC/Core/core_riscv.h
++++ b/system/CH32V10x/SRC/Core/core_riscv.h
+@@ -128,6 +128,36 @@ typedef struct
+ 
+ #define SysTick         ((SysTick_Type *) 0xE000F000)
+ 
++/*********************************************************************
++ * @fn      __enable_irq
++ *          This function is only used for Machine mode.
++ *
++ * @brief   Enable Global Interrupt
++ *
++ * @return  none
++ */
++__attribute__( ( always_inline ) ) RV_STATIC_INLINE void __enable_irq()
++{
++  /* "memory": keep shared-data accesses before interrupts() inside the
++     protected section; the compiler may not move them past this point */
++  __asm volatile ("csrs mstatus, %0" : : "r" (0x88) : "memory");
++}
++
++/*********************************************************************
++ * @fn      __disable_irq
++ *          This function is only used for Machine mode.
++ *
++ * @brief   Disable Global Interrupt
++ *
++ * @return  none
++ */
++__attribute__( ( always_inline ) ) RV_STATIC_INLINE void __disable_irq()
++{
++  /* "memory": keep shared-data accesses after noInterrupts() inside the
++     protected section (fence.i orders instruction fetch, not the compiler) */
++  __asm volatile ("csrc mstatus, %0" : : "r" (0x88) : "memory");
++  __asm volatile ("fence.i" ::: "memory");
++}
+ 
+ /*********************************************************************
+  * @fn      __NOP
+diff --git a/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S b/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
+index ddd2b84..d83df21 100644
+--- a/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
++++ b/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
+@@ -222,8 +222,9 @@ handle_reset:
+ 	addi a0, a0, 4
+ 	bltu a0, a1, 1b
+ 2:
+-	/* enable all interrupt */
+-    li t0, 0x88
++	/* enable all interrupt; MPP = 11 so main() runs in Machine mode,
++	   where noInterrupts()/interrupts() can use mstatus */
++    li t0, 0x1888
+     csrs mstatus, t0
+ 	la t0, _vector_base
+     ori t0, t0, 1
+diff --git a/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S b/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
+index 3142d76..bd5fb87 100644
+--- a/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
++++ b/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
+@@ -222,8 +222,9 @@ handle_reset:
+ 	addi a0, a0, 4
+ 	bltu a0, a1, 1b
+ 2:
+-	/* enable all interrupt */
+-    li t0, 0x88
++	/* enable all interrupt; MPP = 11 so main() runs in Machine mode,
++	   where noInterrupts()/interrupts() can use mstatus */
++    li t0, 0x1888
+     csrs mstatus, t0
+ 	la t0, _vector_base
+     ori t0, t0, 1

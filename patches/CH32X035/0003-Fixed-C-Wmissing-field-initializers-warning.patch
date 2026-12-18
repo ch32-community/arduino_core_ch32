@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devin Marx <106412270+DevinJM3@users.noreply.github.com>
+Date: Thu, 1 Oct 2026 09:31:43 -0500
+Subject: [PATCH 3/6] Fixed C++ -Wmissing-field-initializers warning
+
+Converted C initializers to C++ initializers
+
+Core commit: 81f3f0c05c59 (9855f30c56a1)
+
+diff --git a/system/CH32X035/SRC/Peripheral/src/ch32x035_gpio.c b/system/CH32X035/SRC/Peripheral/src/ch32x035_gpio.c
+index 6aff8f3..8481769 100644
+--- a/system/CH32X035/SRC/Peripheral/src/ch32x035_gpio.c
++++ b/system/CH32X035/SRC/Peripheral/src/ch32x035_gpio.c
+@@ -574,7 +574,7 @@ void GPIO_EXTILineConfig(uint8_t GPIO_PortSource, uint16_t GPIO_PinSource)
+  */
+ void GPIO_IPD_Unused(void)
+ {
+-    GPIO_InitTypeDef GPIO_InitStructure = {0};
++    GPIO_InitTypeDef GPIO_InitStructure = {};
+ 
+     /* All pull-up */
+     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOC | RCC_APB2Periph_AFIO, ENABLE);
