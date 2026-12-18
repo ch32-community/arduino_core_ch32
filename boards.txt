@@ -1373,6 +1373,7 @@ CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool=uf2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.tool.default=uf2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.use_1200bps_touch.windows=true
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.wait_for_upload_port=false
+CH32V4x7_BOARDS.menu.upload_method.uf2.build.bootloader_flags=-DUSE_TINYUF2
 CH32V4x7_BOARDS.menu.upload_method.uf2.upload.protocol=
 CH32V4x7_BOARDS.menu.upload_method.uf2.recipe.objcopy.uf2.pattern={tools.uf2.convert.pattern}
 
@@ -1464,6 +1465,7 @@ adafruit_jaywalk.menu.upload_method.uf2.upload.tool=uf2
 adafruit_jaywalk.menu.upload_method.uf2.upload.tool.default=uf2
 adafruit_jaywalk.menu.upload_method.uf2.upload.use_1200bps_touch.windows=true
 adafruit_jaywalk.menu.upload_method.uf2.upload.wait_for_upload_port=false
+adafruit_jaywalk.menu.upload_method.uf2.build.bootloader_flags=-DUSE_TINYUF2
 adafruit_jaywalk.menu.upload_method.uf2.upload.protocol=
 adafruit_jaywalk.menu.upload_method.uf2.build.board=CH32V203G6_ADAFRUIT_JAYWALK_UF2
 adafruit_jaywalk.menu.upload_method.uf2.build.flash_offset=0x4000
