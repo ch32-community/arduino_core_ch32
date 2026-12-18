@@ -42,8 +42,10 @@ private:
   static constexpr uint32_t sectorBytes = 512; ///< SD logical sector size.
   static constexpr uint32_t identificationDivider =
       255;                                         ///< Slowest clock: HCLK/257.
-  static constexpr uint32_t transferHz = 10000000; ///< Conservative data clock.
-  static constexpr uint32_t clockEnable = 1u << 8; ///< CLKCR clock enable.
+  static constexpr uint32_t transferHz = 25000000; ///< Default-speed SD clock.
+  static constexpr size_t maxBlocks = 64;          ///< Limit a burst to 32 KiB.
+  static constexpr size_t fifoWords = 8; ///< Words per bulk FIFO access.
+  static constexpr uint32_t clockEnable = 1u << 8;    ///< CLKCR clock enable.
   static constexpr uint32_t staticFlags = 0x00c007ff; ///< ICR clearable flags.
   static constexpr uint32_t cardErrors = 0xfdffe008;  ///< R1 error/locked mask.
   static constexpr uint32_t r6Errors =
@@ -60,7 +62,9 @@ private:
   bool cardReady();
   bool checkCardStatus();
   bool initialize(bool fourBit);
-  bool transfer(Sector_t sector, uint8_t *data, bool write);
+  bool transfer(Sector_t sector, uint8_t *data, size_t count, bool write);
+  bool transferBlocks(Sector_t sector, uint8_t *data, size_t count, bool write);
+  bool transferData(uint8_t *data, size_t bytes, bool write);
   bool validRange(Sector_t sector, const void *data, size_t count);
   bool fail(Error error, uint32_t status = 0);
   Sector_t _sectors = 0;  ///< Capacity in sectors.

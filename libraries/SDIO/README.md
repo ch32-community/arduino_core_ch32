@@ -20,7 +20,7 @@ The driver uses the remapped SDIO pins, matching the Adafruit Metro socket:
 External card pull-ups are required. Card-detect is not part of this interface;
 applications can read their board's switch separately. `begin()` uses four data
 lines; `begin(false)` selects one-bit operation. Both modes reserve the pins
-above and transfer data at 10 MHz.
+above and transfer data at 25 MHz after card initialization.
 
 **100 MHz is recommended for card compatibility.** SDIO uses HCLK directly,
 with an 8-bit divider: `SDIO_CK = HCLK / (CLKDIV + 2)`. The driver uses the
@@ -38,8 +38,17 @@ interrupts to run. Data and command CRC errors and timeouts are reported through
 and `response()` provide command diagnostics. A failed data transfer requires
 `begin()` again; close files and end the volume before reinitializing.
 
-Sector buffers need not be aligned. Multi-sector methods currently repeat
-single-block commands; DMA and streaming multi-block commands are not provided.
+Single-sector transfers use CMD17/CMD24. For consecutive sectors, the driver
+uses CMD18/CMD25 in bursts of up to 64 sectors (32 KiB) and ends each burst
+with CMD12. Larger requests are split automatically. Each burst gets a
+hardware timeout of 500 ms per sector. A separate 600 ms software timeout
+restarts after each sector passes through the FIFO. For higher throughput,
+read or write several KiB per SdFat call. The filesystem may split requests
+at cluster boundaries.
+
+Aligned buffers transfer directly through the FIFO. Unaligned buffers use
+32 bytes of temporary stack space for each group of words. Both paths use
+polling with hardware flow control and leave interrupts enabled.
 SD/SDSC and SDHC/SDXC CSD formats are handled; SDUC, MMC, SDIO function cards,
 and capacities requiring more than `UINT32_MAX` sectors are unsupported.
 Other MCU families and HCLK settings return `Unsupported`.
