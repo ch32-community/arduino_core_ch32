@@ -8,6 +8,9 @@
 
 EEPROM	KEYWORD1
 EEPROMClass	KEYWORD1
+EEPROMStore	KEYWORD1
+EEPROM_OptionBytes	KEYWORD1
+EEPROM_CodeFlash	KEYWORD1
 EERef	KEYWORD1
 EEPtr	KEYWORD2
 
@@ -19,6 +22,11 @@ update	KEYWORD2
 begin	KEYWORD2
 write	KEYWORD2
 commit	KEYWORD2
+end	KEYWORD2
+length	KEYWORD2
+get	KEYWORD2
+put	KEYWORD2
+erase	KEYWORD2
 
 #######################################
 # Instances (KEYWORD2)
