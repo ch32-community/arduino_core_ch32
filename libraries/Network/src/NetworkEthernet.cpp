@@ -161,6 +161,77 @@ __attribute__((aligned(32))) static uint8_t txBuf[TX_N][BUF];
 
 NetworkEthernet Ethernet;
 
+#if defined(NETWORK_METRO_LEDS)
+// Dedicated active-high outputs on the Metro.
+static constexpr uint16_t LINK_LED = GPIO_Pin_15;     // green
+static constexpr uint16_t ACTIVITY_LED = GPIO_Pin_14; // yellow
+
+// Follow the CH32V4x7 EVT's PHY_LEDCfg. FEATURE_SIGN bit 0 indicates
+// whether the PHY can blink on traffic (reference manual, section 33.2.2).
+bool NetworkEthernet::enablePhyLeds() {
+  if (!(CH32RV_REG32(FEATURE_SIGN) & 1u)) {
+    return false;
+  }
+  // The soft reset issued by begin() must finish before changing pages.
+  for (uint32_t start = millis(); phyRead(PHY_BCR) & BCR_RESET;) {
+    if (millis() - start >= 10) {
+      return false;
+    }
+  }
+  constexpr uint8_t ledControl = 0x15, interruptMask = 0x13;
+  constexpr uint16_t mode = 3u << 5;
+  constexpr uint16_t enable = 1u << 9;
+  phyWrite(PHY_PAGE, 7);
+  bool ok = false;
+  if (phyRead(PHY_PAGE) == 7) {
+    const uint16_t control = phyRead(ledControl);
+    const uint16_t mask = phyRead(interruptMask);
+    if (control != 0xFFFF && mask != 0xFFFF) {
+      phyWrite(ledControl, control | mode);
+      phyWrite(interruptMask, (mask & ~(1u << 5)) | enable);
+      const uint16_t configured = phyRead(ledControl);
+      const uint16_t result = phyRead(interruptMask);
+      ok = configured != 0xFFFF && (configured & mode) == mode &&
+           result != 0xFFFF && (result & enable);
+    }
+  }
+  phyWrite(PHY_PAGE, 0);
+  return ok && phyRead(PHY_PAGE) == 0;
+}
+
+static void updateGpioLeds(bool link, uint32_t frames) {
+  // One tick per PHY poll. Stretch a single frame and leave an off interval
+  // so continuous traffic blinks rather than holding the activity LED on.
+  static constexpr uint8_t halfPeriod = 60 / PHY_PERIOD_MS;
+  static uint32_t lastFrames;
+  static uint8_t ticks;
+  if (!link) {
+    lastFrames = frames;
+    ticks = 0;
+  } else {
+    if (ticks) {
+      --ticks;
+    }
+    if (!ticks && frames != lastFrames) {
+      lastFrames = frames;
+      ticks = 2 * halfPeriod;
+    }
+  }
+  GPIO_WriteBit(GPIOD, LINK_LED, link ? Bit_SET : Bit_RESET);
+  GPIO_WriteBit(GPIOD, ACTIVITY_LED, ticks > halfPeriod ? Bit_SET : Bit_RESET);
+}
+
+static void configureLedPins(bool phy) {
+  RCC_PB2PeriphClockCmd(RCC_PB2Periph_GPIOD, ENABLE);
+  updateGpioLeds(false, 0); // Preload the inactive levels before driving.
+  GPIO_InitTypeDef pins = {};
+  pins.GPIO_Pin = LINK_LED | ACTIVITY_LED;
+  pins.GPIO_Mode = phy ? GPIO_Mode_AF_PP : GPIO_Mode_Out_PP;
+  pins.GPIO_Speed = GPIO_Speed_Low;
+  GPIO_Init(GPIOD, &pins);
+}
+#endif
+
 static bool waitSet(volatile uint32_t &reg, uint32_t bit, uint32_t ms) {
   for (uint32_t t0 = millis(); !(reg & bit);) {
     if (millis() - t0 > ms) {
@@ -434,6 +505,15 @@ bool NetworkEthernet::begin(bool makeDefault) {
   if (makeDefault) {
     setDefault();
   }
+#if defined(NETWORK_METRO_LEDS)
+  _phyLeds = enablePhyLeds();
+  if (_phyLeds) {
+    RCC_PB2PeriphClockCmd(RCC_PB2Periph_AFIO, ENABLE);
+    _restoreLedRemap = !(AFIO->PCFR1 & AFIO_PCFR1_ETHPHY_LED_REMAP);
+    AFIO->PCFR1 |= AFIO_PCFR1_ETHPHY_LED_REMAP;
+  }
+  configureLedPins(_phyLeds);
+#endif
   return true;
 }
 
@@ -454,6 +534,13 @@ void NetworkEthernet::end() {
   _running = false;
   _linked = false;
   _speed = 0;
+#if defined(NETWORK_METRO_LEDS)
+  configureLedPins(false);
+  if (_phyLeds && _restoreLedRemap) {
+    AFIO->PCFR1 &= ~AFIO_PCFR1_ETHPHY_LED_REMAP;
+  }
+  _phyLeds = false;
+#endif
 }
 
 /* Speed and duplex into the MAC, then the MAC and the DMA start (the EVT's
@@ -901,6 +988,11 @@ void NetworkEthernet::poll() {
       clockOn(20); /* the PHY then finds its link again */
     }
     phyTask();
+#if defined(NETWORK_METRO_LEDS)
+    if (!_phyLeds) {
+      updateGpioLeds(_linked, _rx + _tx);
+    }
+#endif
   }
   for (uint8_t n = 0; n < RX_N; n++) {
     Desc &d = rxDesc[_rxNext];
