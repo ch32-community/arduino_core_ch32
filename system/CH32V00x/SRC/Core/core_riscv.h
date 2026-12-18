@@ -127,7 +127,7 @@ RV_STATIC_INLINE void __enable_irq()
 
   __asm volatile("csrr %0," "mstatus": "=r"(result));
   result |= 0x88;
-  __asm volatile ("csrw mstatus, %0" : : "r" (result) );
+  __asm volatile ("csrw mstatus, %0" : : "r" (result) : "memory");
 }
 
 /*********************************************************************
@@ -143,7 +143,7 @@ RV_STATIC_INLINE void __disable_irq()
 
   __asm volatile("csrr %0," "mstatus": "=r"(result));
   result &= ~0x88;
-  __asm volatile ("csrw mstatus, %0" : : "r" (result) );
+  __asm volatile ("csrw mstatus, %0" : : "r" (result) : "memory");
 }
 
 /*********************************************************************
