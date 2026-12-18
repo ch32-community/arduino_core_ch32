@@ -90,3 +90,7 @@
 #define USB_PRODUCT "Adafruit Metro CH32V407"
 #endif
 #define SerialUSB SerialTinyUSB
+
+// Adafruit SPIFlash uses the dedicated SPI3 bus and software chip select.
+#define EXTERNAL_FLASH_USE_SPI SPI_FLASH
+#define EXTERNAL_FLASH_USE_CS PIN_FLASH_CS
