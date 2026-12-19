@@ -9,10 +9,10 @@ Subject: [PATCH 03/11] add chips and fix bugs (#107)
 Core commit: 3c67f6b3ffd2
 
 diff --git a/system/CH32V20x/USER/system_ch32v20x.c b/system/CH32V20x/USER/system_ch32v20x.c
-index ede285b..749d6ea 100644
+index 38fbb2d..355daed 100644
 --- a/system/CH32V20x/USER/system_ch32v20x.c
 +++ b/system/CH32V20x/USER/system_ch32v20x.c
-@@ -29,7 +29,7 @@
+@@ -31,7 +31,7 @@
  //#define SYSCLK_FREQ_72MHz_HSI  72000000
  //#define SYSCLK_FREQ_96MHz_HSI  96000000
  //#define SYSCLK_FREQ_120MHz_HSI  120000000

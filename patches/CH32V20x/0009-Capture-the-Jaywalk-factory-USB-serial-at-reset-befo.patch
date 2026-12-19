@@ -11,10 +11,10 @@ Co-authored-by: Limor Fried <ladyada@users.noreply.github.com>
 Core commit: 39b309b8c7fc
 
 diff --git a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
-index 390b586..e575c7b 100644
+index 85138cb..bbf3615 100644
 --- a/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
 +++ b/system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S
-@@ -12,8 +12,11 @@
+@@ -15,8 +15,21 @@
  	.global	_start
  	.align	1
  _start:
@@ -24,13 +24,6 @@ index 390b586..e575c7b 100644
 +#else
  	j	handle_reset
 +#endif
- 	.word 0x00000013
- 	.word 0x00000013
- 	.word 0x00000013
-@@ -27,6 +30,16 @@ _start:
- 	.word 0x00000013
- 	.word 0x00000013
- 	.word 0x00100073
 +#if defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK_UF2) || defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK)
 +.Ljaywalk_read_uid:
 +	/* The reset stub is in zero-wait flash. Capture ESIG before fetching
@@ -41,10 +34,10 @@ index 390b586..e575c7b 100644
 +	lw s4, 0x7f0(t0)
 +	j handle_reset
 +#endif
+ 
      .section    .vector,"ax",@progbits
      .align  1
- _vector_base:
-@@ -244,6 +257,13 @@ handle_reset:
+@@ -236,6 +249,13 @@ handle_reset:
  	addi a0, a0, 4
  	bltu a0, a1, 1b
  2:
@@ -55,6 +48,6 @@ index 390b586..e575c7b 100644
 +	sw s3, 4(t1)
 +	sw s4, 8(t1)
 +#endif
+ /* Configure pipelining and instruction prediction */
      li t0, 0x1f
      csrw 0xbc0, t0
- 
