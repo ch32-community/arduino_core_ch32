@@ -92,7 +92,6 @@ static inline void delayMicroseconds(uint32_t us)
   } while (nbTicks > elapsedTicks);  
 }
 #else
-  // MxRD 261020: TODO? Same 64->32 bit optimization for CH32V10x?
 #define SYSTICK_CNTL    (0xE000F004)   
 #define SYSTICK_CNTH    (0xE000F008)
 #define SYSTICK_CMPL    (0xE000F00C)
@@ -101,25 +100,17 @@ static inline void delayMicroseconds(uint32_t us)
 static inline void delayMicroseconds(uint32_t) __attribute__((always_inline, unused));
 static inline void delayMicroseconds(uint32_t us)
 {
-  __IO uint64_t currentTicks = *((__IO uint32_t *)SYSTICK_CNTH);
-                currentTicks = (currentTicks << 32) +  *((__IO uint32_t *)SYSTICK_CNTL); 
-  /* Number of ticks per millisecond */
-  uint64_t tickPerMs = *((__IO uint32_t *)SYSTICK_CMPH);
-           tickPerMs = (tickPerMs << 32) + *((__IO uint32_t *)SYSTICK_CMPL) + 1;        
-  /* Number of ticks to count */
-  uint64_t nbTicks = ((us - ((us > 0) ? 1 : 0)) * tickPerMs) / 1000;
-  /* Number of elapsed ticks */
-  uint64_t elapsedTicks = 0;
-  __IO uint64_t oldTicks = currentTicks;
-  do {
-    currentTicks = *((__IO uint32_t *)SYSTICK_CNTH);
-    currentTicks = (currentTicks << 32) +  *((__IO uint32_t *)SYSTICK_CNTL); 
-    //increment
+  /* V10x: SysTick at HCLK/8, restarts every ms; the low words are enough */
+  uint32_t oldTicks = *((__IO uint32_t *)SYSTICK_CNTL);
+  uint32_t tickPerMs = *((__IO uint32_t *)SYSTICK_CMPL) + 1;
+  uint32_t nbTicks = (us - ((us > 0) ? 1 : 0)) * ((tickPerMs * 1049) >> 20);
+  uint32_t elapsedTicks = 0;
+  while (elapsedTicks < nbTicks) {
+    uint32_t currentTicks = *((__IO uint32_t *)SYSTICK_CNTL);
     elapsedTicks += (oldTicks <= currentTicks) ? currentTicks - oldTicks :
                      tickPerMs - oldTicks + currentTicks;
-
     oldTicks = currentTicks;
-  } while (nbTicks > elapsedTicks);  
+  }
 }
 
 #endif  // CH32V10x

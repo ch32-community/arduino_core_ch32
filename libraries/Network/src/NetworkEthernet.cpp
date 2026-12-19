@@ -161,6 +161,114 @@ __attribute__((aligned(32))) static uint8_t txBuf[TX_N][BUF];
 
 NetworkEthernet Ethernet;
 
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
+// AFIO shares one remap bit, but only the requested pins need to be driven.
+#ifdef PIN_ETH_LED_ACTIVITY
+static_assert(PIN_ETH_LED_ACTIVITY == PE_8 || PIN_ETH_LED_ACTIVITY == PD_14,
+              "PIN_ETH_LED_ACTIVITY must be PE_8 or PD_14");
+static constexpr uint16_t ACTIVITY_LED =
+    PIN_ETH_LED_ACTIVITY == PD_14 ? GPIO_Pin_14 : GPIO_Pin_8;
+#else
+static constexpr uint16_t ACTIVITY_LED = 0;
+#endif
+#ifdef PIN_ETH_LED_LINK
+static_assert(PIN_ETH_LED_LINK == PE_9 || PIN_ETH_LED_LINK == PD_15,
+              "PIN_ETH_LED_LINK must be PE_9 or PD_15");
+static constexpr uint16_t LINK_LED =
+    PIN_ETH_LED_LINK == PD_15 ? GPIO_Pin_15 : GPIO_Pin_9;
+#else
+static constexpr uint16_t LINK_LED = 0;
+#endif
+static_assert(!ACTIVITY_LED || !LINK_LED ||
+                  (ACTIVITY_LED == GPIO_Pin_14) == (LINK_LED == GPIO_Pin_15),
+              "Ethernet PHY LEDs must use the same port (D or E)");
+static constexpr bool ledRemap =
+    ACTIVITY_LED == GPIO_Pin_14 || LINK_LED == GPIO_Pin_15;
+static GPIO_TypeDef *const ledPort = ledRemap ? GPIOD : GPIOE;
+static constexpr uint32_t ledClock =
+    ledRemap ? RCC_PB2Periph_GPIOD : RCC_PB2Periph_GPIOE;
+
+static void setLedRemap(bool remap) {
+  if (remap) {
+    AFIO->PCFR1 |= AFIO_PCFR1_ETHPHY_LED_REMAP;
+  } else {
+    AFIO->PCFR1 &= ~AFIO_PCFR1_ETHPHY_LED_REMAP;
+  }
+}
+
+// Follow the CH32V4x7 EVT's PHY_LEDCfg. FEATURE_SIGN bit 0 indicates
+// whether the PHY can blink on traffic (reference manual, section 33.2.2).
+bool NetworkEthernet::enablePhyLeds() {
+  if (!(CH32RV_REG32(FEATURE_SIGN) & 1u)) {
+    return false;
+  }
+  // The soft reset issued by begin() must finish before changing pages.
+  for (uint32_t start = millis(); phyRead(PHY_BCR) & BCR_RESET;) {
+    if (millis() - start >= 10) {
+      return false;
+    }
+  }
+  constexpr uint8_t ledControl = 0x15, interruptMask = 0x13;
+  constexpr uint16_t mode = 3u << 5;
+  constexpr uint16_t enable = 1u << 9;
+  phyWrite(PHY_PAGE, 7);
+  bool ok = false;
+  if (phyRead(PHY_PAGE) == 7) {
+    const uint16_t control = phyRead(ledControl);
+    const uint16_t mask = phyRead(interruptMask);
+    if (control != 0xFFFF && mask != 0xFFFF) {
+      phyWrite(ledControl, control | mode);
+      phyWrite(interruptMask, (mask & ~(1u << 5)) | enable);
+      const uint16_t configured = phyRead(ledControl);
+      const uint16_t result = phyRead(interruptMask);
+      ok = configured != 0xFFFF && (configured & mode) == mode &&
+           result != 0xFFFF && (result & enable);
+    }
+  }
+  phyWrite(PHY_PAGE, 0);
+  return ok && phyRead(PHY_PAGE) == 0;
+}
+
+static void updateGpioLeds(bool link, uint32_t frames) {
+  // One tick per PHY poll. Stretch a single frame and leave an off interval
+  // so continuous traffic blinks rather than holding the activity LED on.
+  static constexpr uint8_t halfPeriod = 60 / PHY_PERIOD_MS;
+  static uint32_t lastFrames;
+  static uint8_t ticks;
+  if (ACTIVITY_LED) {
+    if (!link) {
+      lastFrames = frames;
+      ticks = 0;
+    } else {
+      if (ticks) {
+        --ticks;
+      }
+      if (!ticks && frames != lastFrames) {
+        lastFrames = frames;
+        ticks = 2 * halfPeriod;
+      }
+    }
+  }
+  if (LINK_LED) {
+    GPIO_WriteBit(ledPort, LINK_LED, link ? Bit_SET : Bit_RESET);
+  }
+  if (ACTIVITY_LED) {
+    GPIO_WriteBit(ledPort, ACTIVITY_LED,
+                  ticks > halfPeriod ? Bit_SET : Bit_RESET);
+  }
+}
+
+static void configureLedPins(bool phy) {
+  RCC_PB2PeriphClockCmd(ledClock, ENABLE);
+  updateGpioLeds(false, 0); // Preload the inactive levels before driving.
+  GPIO_InitTypeDef pins = {};
+  pins.GPIO_Pin = LINK_LED | ACTIVITY_LED;
+  pins.GPIO_Mode = phy ? GPIO_Mode_AF_PP : GPIO_Mode_Out_PP;
+  pins.GPIO_Speed = GPIO_Speed_Low;
+  GPIO_Init(ledPort, &pins);
+}
+#endif
+
 static bool waitSet(volatile uint32_t &reg, uint32_t bit, uint32_t ms) {
   for (uint32_t t0 = millis(); !(reg & bit);) {
     if (millis() - t0 > ms) {
@@ -434,6 +542,16 @@ bool NetworkEthernet::begin(bool makeDefault) {
   if (makeDefault) {
     setDefault();
   }
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
+  _phyLeds = enablePhyLeds();
+  if (_phyLeds) {
+    RCC_PB2PeriphClockCmd(RCC_PB2Periph_AFIO, ENABLE);
+    const bool remapped = AFIO->PCFR1 & AFIO_PCFR1_ETHPHY_LED_REMAP;
+    _restoreLedRemap = remapped != ledRemap;
+    setLedRemap(ledRemap);
+  }
+  configureLedPins(_phyLeds);
+#endif
   return true;
 }
 
@@ -454,6 +572,13 @@ void NetworkEthernet::end() {
   _running = false;
   _linked = false;
   _speed = 0;
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
+  configureLedPins(false);
+  if (_phyLeds && _restoreLedRemap) {
+    setLedRemap(!ledRemap);
+  }
+  _phyLeds = false;
+#endif
 }
 
 /* Speed and duplex into the MAC, then the MAC and the DMA start (the EVT's
@@ -901,6 +1026,11 @@ void NetworkEthernet::poll() {
       clockOn(20); /* the PHY then finds its link again */
     }
     phyTask();
+#if defined(NETWORK_ETHERNET_PHY_LEDS)
+    if (!_phyLeds) {
+      updateGpioLeds(_linked, _rx + _tx);
+    }
+#endif
   }
   for (uint8_t n = 0; n < RX_N; n++) {
     Desc &d = rxDesc[_rxNext];

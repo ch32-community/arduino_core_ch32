@@ -309,6 +309,10 @@ class SPIClass {
 
 extern SPIClass SPI;
 
+#if defined(PIN_FLASH_MOSI) && defined(PIN_FLASH_MISO) && defined(PIN_FLASH_SCK)
+extern SPIClass SPI_FLASH;
+#endif
+
 #if defined(SUBGHZSPI_BASE)
 class SUBGHZSPIClass : public SPIClass {
   public:

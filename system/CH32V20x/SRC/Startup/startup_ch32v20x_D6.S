@@ -12,8 +12,11 @@
 	.global	_start
 	.align	1
 _start:
-	 
+#if defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK_UF2) || defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK)
+	j .Ljaywalk_read_uid
+#else
 	j	handle_reset
+#endif
 	.word 0x00000013
 	.word 0x00000013
 	.word 0x00000013
@@ -27,6 +30,16 @@ _start:
 	.word 0x00000013
 	.word 0x00000013
 	.word 0x00100073
+#if defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK_UF2) || defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK)
+.Ljaywalk_read_uid:
+	/* The reset stub is in zero-wait flash. Capture ESIG before fetching
+	   the reset handler or initialized data from extended flash. */
+	lui t0, 0x1ffff
+	lw s2, 0x7e8(t0)
+	lw s3, 0x7ec(t0)
+	lw s4, 0x7f0(t0)
+	j handle_reset
+#endif
     .section    .vector,"ax",@progbits
     .align  1
 _vector_base:
@@ -244,6 +257,13 @@ handle_reset:
 	addi a0, a0, 4
 	bltu a0, a1, 1b
 2:
+#if defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK_UF2) || defined(ARDUINO_CH32V203G6_ADAFRUIT_JAYWALK)
+	/* BSS is clear and the three saved registers still hold the reset sample. */
+	la t1, jaywalk_uid
+	sw s2, 0(t1)
+	sw s3, 4(t1)
+	sw s4, 8(t1)
+#endif
     li t0, 0x1f
     csrw 0xbc0, t0
 

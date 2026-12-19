@@ -1,0 +1,154 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <124117623+TianpeiLee@users.noreply.github.com>
+Date: Mon, 3 Jun 2024 11:21:20 +0800
+Subject: [PATCH 1/8] WCH's Arduino core: the files as WCH imported them
+
+WCH (openwch/arduino_core_ch32, 2024-06-03, "add chips and fix bugs
+(#107)") took these files from an EVT release and adapted them for
+Arduino. This is how they differ from wch/ch32vm00x/V1.0: WCH's Arduino
+changes, and where WCH took another release than the tag's, that
+release's differences too.
+
+Changed: SRC/Debug/debug.c, SRC/Peripheral/inc/ch32v00X_gpio.h,
+SRC/Startup/startup_ch32v00X.S, USER/system_ch32v00X.c
+
+Core commit: 3c67f6b3ffd2
+
+diff --git a/system/CH32VM00X/SRC/Debug/debug.c b/system/CH32VM00X/SRC/Debug/debug.c
+index 9607c52..25317bd 100644
+--- a/system/CH32VM00X/SRC/Debug/debug.c
++++ b/system/CH32VM00X/SRC/Debug/debug.c
+@@ -283,6 +283,7 @@ void SDI_Printf_Enable(void)
+  *
+  * @return  size - Data length
+  */
++#if 0
+ __attribute__((used)) 
+ int _write(int fd, char *buf, int size)
+ {
+@@ -339,7 +340,7 @@ int _write(int fd, char *buf, int size)
+ #endif
+     return writeSize;
+ }
+-
++#endif
+ /*********************************************************************
+  * @fn      _sbrk
+  *
+@@ -361,5 +362,6 @@ void *_sbrk(ptrdiff_t incr)
+     return curbrk - incr;
+ }
+ 
+-
++void _fini() {}
++void _init() {}
+ 
+diff --git a/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X_gpio.h b/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X_gpio.h
+index bad79e9..0666f99 100644
+--- a/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X_gpio.h
++++ b/system/CH32VM00X/SRC/Peripheral/inc/ch32v00X_gpio.h
+@@ -79,7 +79,7 @@ typedef enum
+ #define GPIO_PartialRemap1_I2C1        ((uint32_t)0x08130008) /* I2C1 Partia1 Alternate Function mapping */
+ #define GPIO_PartialRemap2_I2C1        ((uint32_t)0x08130010) /* I2C1 Partia2 Alternate Function mapping */
+ #define GPIO_PartialRemap3_I2C1        ((uint32_t)0x08130018) /* I2C1 Partia3 Alternate Function mapping */
+-#define GPIO_FullRemap4_I2C1           ((uint32_t)0x08130020) /* I2C1 Full Alternate Function mapping */
++#define GPIO_FullRemap_I2C1            ((uint32_t)0x08130020) /* I2C1 Full Alternate Function mapping */
+ #define GPIO_PartialRemap1_USART1      ((uint32_t)0x00160040) /* USART1 Partial1 Alternate Function mapping */
+ #define GPIO_PartialRemap2_USART1      ((uint32_t)0x00160080) /* USART1 Partial2 Alternate Function mapping */
+ #define GPIO_PartialRemap3_USART1      ((uint32_t)0x001600C0) /* USART1 Partial3 Alternate Function mapping */
+diff --git a/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S b/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
+index 890fb28..4c18741 100644
+--- a/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
++++ b/system/CH32VM00X/SRC/Startup/startup_ch32v00X.S
+@@ -165,6 +165,10 @@ handle_reset:
+     ori t0, t0, 3
+     csrw mtvec, t0
+   
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+     jal SystemInit
+     la t0, main
+     csrw mepc, t0
+diff --git a/system/CH32VM00X/USER/system_ch32v00X.c b/system/CH32VM00X/USER/system_ch32v00X.c
+index 507a0ea..6169b77 100644
+--- a/system/CH32VM00X/USER/system_ch32v00X.c
++++ b/system/CH32VM00X/USER/system_ch32v00X.c
+@@ -18,8 +18,8 @@
+ */
+ 
+ //#define SYSCLK_FREQ_8MHz_HSI    8000000
+-//#define SYSCLK_FREQ_24MHZ_HSI   HSI_VALUE
+-#define SYSCLK_FREQ_48MHZ_HSI   48000000
++//#define SYSCLK_FREQ_24MHz_HSI   HSI_VALUE
++//#define SYSCLK_FREQ_48MHz_HSI   48000000
+ //#define SYSCLK_FREQ_8MHz_HSE    8000000
+ //#define SYSCLK_FREQ_24MHz_HSE   HSE_VALUE
+ //#define SYSCLK_FREQ_48MHz_HSE   48000000
+@@ -27,10 +27,10 @@
+ /* Clock Definitions */
+ #ifdef SYSCLK_FREQ_8MHz_HSI
+   uint32_t SystemCoreClock         = SYSCLK_FREQ_8MHz_HSI;          /* System Clock Frequency (Core Clock) */
+-#elif defined SYSCLK_FREQ_24MHZ_HSI
+-  uint32_t SystemCoreClock         = SYSCLK_FREQ_24MHZ_HSI;        /* System Clock Frequency (Core Clock) */
+-#elif defined SYSCLK_FREQ_48MHZ_HSI
+-  uint32_t SystemCoreClock         = SYSCLK_FREQ_48MHZ_HSI;        /* System Clock Frequency (Core Clock) */
++#elif defined SYSCLK_FREQ_24MHz_HSI
++  uint32_t SystemCoreClock         = SYSCLK_FREQ_24MHz_HSI;        /* System Clock Frequency (Core Clock) */
++#elif defined SYSCLK_FREQ_48MHz_HSI
++  uint32_t SystemCoreClock         = SYSCLK_FREQ_48MHz_HSI;        /* System Clock Frequency (Core Clock) */
+ #elif defined SYSCLK_FREQ_8MHz_HSE
+   uint32_t SystemCoreClock         = SYSCLK_FREQ_8MHz_HSE;         /* System Clock Frequency (Core Clock) */
+ #elif defined SYSCLK_FREQ_24MHz_HSE
+@@ -49,10 +49,10 @@ static void SetSysClock(void);
+ 
+ #ifdef SYSCLK_FREQ_8MHz_HSI
+   static void SetSysClockTo_8MHz_HSI(void);
+-#elif defined SYSCLK_FREQ_24MHZ_HSI
+-  static void SetSysClockTo_24MHZ_HSI(void);
+-#elif defined SYSCLK_FREQ_48MHZ_HSI
+-  static void SetSysClockTo_48MHZ_HSI(void);
++#elif defined SYSCLK_FREQ_24MHz_HSI
++  static void SetSysClockTo_24MHz_HSI(void);
++#elif defined SYSCLK_FREQ_48MHz_HSI
++  static void SetSysClockTo_48MHz_HSI(void);
+ #elif defined SYSCLK_FREQ_8MHz_HSE
+   static void SetSysClockTo_8MHz_HSE(void);
+ #elif defined SYSCLK_FREQ_24MHz_HSE
+@@ -194,7 +194,7 @@ static void SetSysClockTo_8MHz_HSI(void)
+     FLASH->ACTLR = (uint32_t)FLASH_ACTLR_LATENCY_0;
+ }
+ 
+-#elif defined SYSCLK_FREQ_24MHZ_HSI
++#elif defined SYSCLK_FREQ_24MHz_HSI
+ 
+ /*********************************************************************
+  * @fn      SetSysClockTo_24MHZ_HSI
+@@ -203,7 +203,7 @@ static void SetSysClockTo_8MHz_HSI(void)
+  *
+  * @return  none
+  */
+-static void SetSysClockTo_24MHZ_HSI(void)
++static void SetSysClockTo_24MHz_HSI(void)
+ {
+     /* HCLK = SYSCLK = PB1 */
+     RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV1;
+@@ -213,7 +213,7 @@ static void SetSysClockTo_24MHZ_HSI(void)
+ }
+ 
+ 
+-#elif defined SYSCLK_FREQ_48MHZ_HSI
++#elif defined SYSCLK_FREQ_48MHz_HSI
+ 
+ /*********************************************************************
+  * @fn      SetSysClockTo_48MHZ_HSI
+@@ -222,7 +222,7 @@ static void SetSysClockTo_24MHZ_HSI(void)
+  *
+  * @return  none
+  */
+-static void SetSysClockTo_48MHZ_HSI(void)
++static void SetSysClockTo_48MHz_HSI(void)
+ {
+     /* HCLK = SYSCLK = PB1 */
+     RCC->CFGR0 |= (uint32_t)RCC_HPRE_DIV1;

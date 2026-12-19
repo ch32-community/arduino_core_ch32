@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <124117623+TianpeiLee@users.noreply.github.com>
+Date: Mon, 3 Jun 2024 11:21:20 +0800
+Subject: [PATCH 1/4] WCH's Arduino core: the files as WCH imported them
+
+WCH (openwch/arduino_core_ch32, 2024-06-03, "add chips and fix bugs
+(#107)") took these files from an EVT release and adapted them for
+Arduino. This is how they differ from wch/ch32l10x/V1.0: WCH's Arduino
+changes, and where WCH took another release than the tag's, that
+release's differences too.
+
+Changed: SRC/Debug/debug.c, USER/system_ch32l103.c
+
+Core commit: 3c67f6b3ffd2
+
+diff --git a/system/CH32L10x/SRC/Debug/debug.c b/system/CH32L10x/SRC/Debug/debug.c
+index 7643334..efcee4c 100644
+--- a/system/CH32L10x/SRC/Debug/debug.c
++++ b/system/CH32L10x/SRC/Debug/debug.c
+@@ -149,6 +149,8 @@ void USART_Printf_Init(uint32_t baudrate)
+  *
+  * @return  size: Data length
+  */
++
++#if 0
+ __attribute__((used))
+ int _write(int fd, char *buf, int size)
+ {
+@@ -169,6 +171,7 @@ int _write(int fd, char *buf, int size)
+ 
+     return size;
+ }
++#endif
+ 
+ /*********************************************************************
+  * @fn      _sbrk
+diff --git a/system/CH32L10x/USER/system_ch32l103.c b/system/CH32L10x/USER/system_ch32l103.c
+index 73ec2c8..4f79c42 100644
+--- a/system/CH32L10x/USER/system_ch32l103.c
++++ b/system/CH32L10x/USER/system_ch32l103.c
+@@ -25,7 +25,7 @@
+ //#define SYSCLK_FREQ_48MHz_HSI  48000000
+ //#define SYSCLK_FREQ_56MHz_HSI  56000000
+ //#define SYSCLK_FREQ_72MHz_HSI  72000000
+-#define SYSCLK_FREQ_96MHz_HSI  96000000
++// #define SYSCLK_FREQ_96MHz_HSI  96000000
+ //#define SYSCLK_FREQ_HSI_LP   HSI_LP_VALUE                      /* Baud rate support less than 62.5Kbps when using UART */
+ 
+ /* Clock Definitions */

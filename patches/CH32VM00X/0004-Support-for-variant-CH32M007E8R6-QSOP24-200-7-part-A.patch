@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxint R&D <mm_rd@maxint.nl>
+Date: Thu, 15 Oct 2026 15:18:55 +0200
+Subject: [PATCH 4/8] Support for variant CH32M007E8R6 (QSOP24) [200] #7 part A
+ (#66)
+
+* Add CH32M007E8R6 (QSOP24) variant (from openwch#200).
+* Update from latest EVT code required to support EEPROM library on V006 and others.
+* New: Support Serial selection and multiple ports for CH32M007E8 using alternative mappings PA4=TX2_1, PA5=RX2_1
+* Updated README for CH32VM00X board variants
+* Changed analog input pin A0 (PA2) to NC due to occupation by LO2.
+
+Core commit: 7dfc91f5feb0
+
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_flash.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_flash.c
+index 4b30a50..13cc663 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_flash.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_flash.c
+@@ -680,7 +680,8 @@ void FLASH_BufReset(void)
+  */
+ void FLASH_BufLoad(uint32_t Address, uint32_t Data0)
+ {
+-    if(((Address >= ValidAddrStart) && (Address < ValidAddrEnd)) || (Address == OB_BASE))
++    //if(((Address >= ValidAddrStart) && (Address < ValidAddrEnd)) || (Address == OB_BASE))
++    if(((Address >= ValidAddrStart) && (Address < ValidAddrEnd)) || ((Address >= OB_BASE) && (Address < OB_BASE+0x100)))  // MMOLE 250721: copied from latest EVT (v1.2), needed by EEPROM
+     {
+         FLASH->CTLR &= (CR_OPTER_Reset & CR_PAGE_ER_Reset);
+ 

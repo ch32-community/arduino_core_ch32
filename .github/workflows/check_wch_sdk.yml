@@ -1,0 +1,45 @@
+name: Check the WCH SDK files are WCH's release plus patches/
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "system/**"
+      - "patches/**"
+      - "vendor/**"
+      - "tools/wch_sdk.py"
+      - ".github/workflows/check_wch_sdk.yml"
+  pull_request:
+    paths:
+      - "system/**"
+      - "patches/**"
+      - "vendor/**"
+      - "tools/wch_sdk.py"
+      - ".github/workflows/check_wch_sdk.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      # WCH's repositories, cloned without file contents (about 14 MB). The
+      # manifest names every file a tag needs, so it is the cache key.
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: wch-sdk-${{ hashFiles('vendor/manifest.json') }}
+          restore-keys: wch-sdk-
+
+      # Fails when a file under system/ was changed without a patch: change it,
+      # then save the change as a patch with
+      #   python tools/wch_sdk.py record <family> -m "why"
+      # (see vendor/README.md).
+      - name: Rebuild system/ from WCH's files and patches/
+        run: python3 tools/wch_sdk.py check

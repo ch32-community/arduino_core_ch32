@@ -1,0 +1,226 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <temperslee001@gmail.com>
+Date: Wed, 26 Jul 2023 17:13:31 +0800
+Subject: [PATCH 1/6] WCH's Arduino core: the files as WCH imported them
+
+WCH (openwch/arduino_core_ch32, 2023-07-26, "add V10x and V30x") took
+these files from an EVT release and adapted them for Arduino. This is
+how they differ from wch/ch32v10x/V2.1: WCH's Arduino changes, and where
+WCH took another release than the tag's, that release's differences too.
+
+Changed: SRC/Debug/debug.c, SRC/Peripheral/inc/ch32v10x.h,
+SRC/Peripheral/inc/ch32v10x_pwr.h, SRC/Peripheral/src/ch32v10x_gpio.c,
+SRC/Peripheral/src/ch32v10x_pwr.c, SRC/Peripheral/src/ch32v10x_tim.c,
+SRC/Startup/startup_ch32v10x_3v3.S, SRC/Startup/startup_ch32v10x_5v.S,
+USER/ch32v10x_conf.h
+
+Core commit: 29c76add9baf
+
+diff --git a/system/CH32V10x/SRC/Debug/debug.c b/system/CH32V10x/SRC/Debug/debug.c
+index fc8012c..f73761e 100644
+--- a/system/CH32V10x/SRC/Debug/debug.c
++++ b/system/CH32V10x/SRC/Debug/debug.c
+@@ -153,6 +153,7 @@ void USART_Printf_Init(uint32_t baudrate)
+  *
+  * @return  size - Data length
+  */
++#if 0
+ __attribute__((used)) 
+ int _write(int fd, char *buf, int size)
+ {
+@@ -173,6 +174,7 @@ int _write(int fd, char *buf, int size)
+ 
+     return size;
+ }
++#endif
+ 
+ /*********************************************************************
+  * @fn      _sbrk
+@@ -195,5 +197,6 @@ void *_sbrk(ptrdiff_t incr)
+     return curbrk - incr;
+ }
+ 
+-
++void _fini() {}
++void _init() {}
+ 
+diff --git a/system/CH32V10x/SRC/Peripheral/inc/ch32v10x.h b/system/CH32V10x/SRC/Peripheral/inc/ch32v10x.h
+index 181acfb..9aa61e1 100644
+--- a/system/CH32V10x/SRC/Peripheral/inc/ch32v10x.h
++++ b/system/CH32V10x/SRC/Peripheral/inc/ch32v10x.h
+@@ -28,7 +28,7 @@ extern "C" {
+ 
+ /* CH32V10x Standard Peripheral Library version number */
+ #define __CH32V10x_STDPERIPH_VERSION_MAIN   (0x02) /* [15:8] main version */
+-#define __CH32V10x_STDPERIPH_VERSION_SUB    (0x01) /* [7:0] sub version */
++#define __CH32V10x_STDPERIPH_VERSION_SUB    (0x00) /* [7:0] sub version */
+ #define __CH32V10x_STDPERIPH_VERSION        ( (__CH32V10x_STDPERIPH_VERSION_MAIN << 8)\
+                                              |(__CH32V10x_STDPERIPH_VERSION_SUB << 0))
+ 
+diff --git a/system/CH32V10x/SRC/Peripheral/inc/ch32v10x_pwr.h b/system/CH32V10x/SRC/Peripheral/inc/ch32v10x_pwr.h
+index 0f17f26..ee775ad 100644
+--- a/system/CH32V10x/SRC/Peripheral/inc/ch32v10x_pwr.h
++++ b/system/CH32V10x/SRC/Peripheral/inc/ch32v10x_pwr.h
+@@ -20,14 +20,14 @@ extern "C" {
+ #include "ch32v10x.h"
+ 
+ /* PVD_detection_level  */
+-#define PWR_PVDLevel_2V7          ((uint32_t)0x00000000)
+-#define PWR_PVDLevel_2V9          ((uint32_t)0x00000020)
+-#define PWR_PVDLevel_3V1          ((uint32_t)0x00000040)
+-#define PWR_PVDLevel_3V3          ((uint32_t)0x00000060)
+-#define PWR_PVDLevel_3V5          ((uint32_t)0x00000080)
+-#define PWR_PVDLevel_3V8          ((uint32_t)0x000000A0)
+-#define PWR_PVDLevel_4V1          ((uint32_t)0x000000C0)
+-#define PWR_PVDLevel_4V4          ((uint32_t)0x000000E0)
++#define PWR_PVDLevel_2V2          ((uint32_t)0x00000000)
++#define PWR_PVDLevel_2V3          ((uint32_t)0x00000020)
++#define PWR_PVDLevel_2V4          ((uint32_t)0x00000040)
++#define PWR_PVDLevel_2V5          ((uint32_t)0x00000060)
++#define PWR_PVDLevel_2V6          ((uint32_t)0x00000080)
++#define PWR_PVDLevel_2V7          ((uint32_t)0x000000A0)
++#define PWR_PVDLevel_2V8          ((uint32_t)0x000000C0)
++#define PWR_PVDLevel_2V9          ((uint32_t)0x000000E0)
+ 
+ /* Regulator_state_is_STOP_mode */
+ #define PWR_Regulator_ON          ((uint32_t)0x00000000)
+diff --git a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_gpio.c b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_gpio.c
+index c1ee3fe..f582923 100644
+--- a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_gpio.c
++++ b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_gpio.c
+@@ -550,7 +550,7 @@ void GPIO_IPD_Unused(void)
+     GPIO_InitTypeDef GPIO_InitStructure = {0};
+     uint32_t chip = 0;
+     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOC | RCC_APB2Periph_GPIOD, ENABLE);
+-    chip =  *( uint32_t * )0x1FFFF884 & (~0x000000F0);
++    chip =  *( uint32_t * )0x1FFFF884 ;
+     switch(chip)
+     {
+         case 0x25004102:     //CH32V103C8T6
+diff --git a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_pwr.c b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_pwr.c
+index 3fed695..3ff4637 100644
+--- a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_pwr.c
++++ b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_pwr.c
+@@ -81,14 +81,14 @@ void PWR_PVDCmd(FunctionalState NewState)
+  *        Detector(PVD).
+  *
+  * @param   PWR_PVDLevel - specifies the PVD detection level
++ *            PWR_PVDLevel_2V2 - PVD detection level set to 2.2V
++ *            PWR_PVDLevel_2V3 - PVD detection level set to 2.3V
++ *            PWR_PVDLevel_2V4 - PVD detection level set to 2.4V
++ *            PWR_PVDLevel_2V5 - PVD detection level set to 2.5V
++ *            PWR_PVDLevel_2V6 - PVD detection level set to 2.6V
+  *            PWR_PVDLevel_2V7 - PVD detection level set to 2.7V
++ *            PWR_PVDLevel_2V8 - PVD detection level set to 2.8V
+  *            PWR_PVDLevel_2V9 - PVD detection level set to 2.9V
+- *            PWR_PVDLevel_3V1 - PVD detection level set to 3.1V
+- *            PWR_PVDLevel_3V3 - PVD detection level set to 3.3V
+- *            PWR_PVDLevel_3V5 - PVD detection level set to 3.5V
+- *            PWR_PVDLevel_3V8 - PVD detection level set to 3.8V
+- *            PWR_PVDLevel_4V1 - PVD detection level set to 4.1V
+- *            PWR_PVDLevel_4V4 - PVD detection level set to 4.4V
+  *
+  * @return  none
+  */
+@@ -231,19 +231,12 @@ void PWR_ClearFlag(uint32_t PWR_FLAG)
+  */
+ PWR_VDD PWR_VDD_SupplyVoltage(void)
+ {
+-
+     PWR_VDD VDD_Voltage = PWR_VDD_3V3;
+-    Delay_Init();
+-    RCC_APB1PeriphClockCmd( RCC_APB1Periph_PWR, ENABLE);
+-    PWR_PVDLevelConfig(PWR_PVDLevel_4V1);
+-    PWR_PVDCmd(ENABLE);
+-    Delay_Us(10);
+-    if( PWR_GetFlagStatus(PWR_FLAG_PVDO) == (uint32_t)RESET)
++
++    if((*((uint32_t*)0x08000048)) == 0x005FFFFF)
+     {
+         VDD_Voltage = PWR_VDD_5V;
+     }
+-    PWR_PVDLevelConfig(PWR_PVDLevel_2V7);
+-    PWR_PVDCmd(DISABLE);
+ 
+     return VDD_Voltage;
+ }
+diff --git a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_tim.c b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_tim.c
+index 9329c31..7ae1459 100644
+--- a/system/CH32V10x/SRC/Peripheral/src/ch32v10x_tim.c
++++ b/system/CH32V10x/SRC/Peripheral/src/ch32v10x_tim.c
+@@ -492,7 +492,7 @@ void TIM_Cmd(TIM_TypeDef *TIMx, FunctionalState NewState)
+  *
+  * @brief   Enables or disables the TIM peripheral Main Outputs.
+  *
+- * @param   TIMx - where x can be 1 to select the TIM peripheral.
++ * @param   TIMx - where x can be 1 to 4 to select the TIM peripheral.
+  *          NewState - ENABLE or DISABLE.
+  *
+  * @return  none
+diff --git a/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S b/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
+index f6fe372..175b5a3 100644
+--- a/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
++++ b/system/CH32V10x/SRC/Startup/startup_ch32v10x_3v3.S
+@@ -220,14 +220,18 @@ handle_reset:
+ 	addi a0, a0, 4
+ 	bltu a0, a1, 1b
+ 2:
+-	/* disable interrupt */
+-    li t0, 0x1800
++	/* enable all interrupt */
++    li t0, 0x88
+     csrs mstatus, t0
+ 	la t0, _vector_base
+-  ori t0, t0, 1
++    ori t0, t0, 1
+ 	csrw mtvec, t0
+ 
+-  jal  SystemInit
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
++    jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0
+ 	mret
+diff --git a/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S b/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
+index ba32a14..7bcb7e7 100644
+--- a/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
++++ b/system/CH32V10x/SRC/Startup/startup_ch32v10x_5v.S
+@@ -220,14 +220,18 @@ handle_reset:
+ 	addi a0, a0, 4
+ 	bltu a0, a1, 1b
+ 2:
+-	/* disable interrupt */
+-    li t0, 0x1800
++	/* enable all interrupt */
++    li t0, 0x88
+     csrs mstatus, t0
+ 	la t0, _vector_base
+-  ori t0, t0, 1
++    ori t0, t0, 1
+ 	csrw mtvec, t0
++    
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
+ 
+-  jal  SystemInit
++    jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0
+ 	mret
+diff --git a/system/CH32V10x/USER/ch32v10x_conf.h b/system/CH32V10x/USER/ch32v10x_conf.h
+index 01f9707..0ce9c92 100644
+--- a/system/CH32V10x/USER/ch32v10x_conf.h
++++ b/system/CH32V10x/USER/ch32v10x_conf.h
+@@ -8,7 +8,7 @@
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+-*******************************************************************************/ 
++*******************************************************************************/
+ #ifndef __CH32V10x_CONF_H
+ #define __CH32V10x_CONF_H
+ 

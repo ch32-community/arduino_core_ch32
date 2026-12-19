@@ -189,16 +189,9 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
         handle->Instance                 = obj->i2c;
         handle->Init.I2C_ClockSpeed      = i2c_getTiming(obj, timing);
         handle->Init.I2C_Mode            = I2C_Mode_I2C;
-        /* Standard mode (sm) is up to 100kHz, then it's Fast mode (fm)     */
-        /* In fast mode duty cyble bit must be set in CCR register          */
-        if (timing > 100000) 
-        {
-          handle->Init.I2C_DutyCycle     = I2C_DutyCycle_16_9;
-        } 
-        else 
-        {
-          handle->Init.I2C_DutyCycle     = I2C_DutyCycle_2;
-        }
+        /* Fast mode uses PCLK1 / (3 * CCR) at 2:1, giving an exact
+           400 kHz divider at 48 MHz. Standard mode ignores this field. */
+        handle->Init.I2C_DutyCycle       = I2C_DutyCycle_2;
         handle->Init.I2C_OwnAddress1     = ownAddress;
         handle->Init.I2C_Ack             = I2C_Ack_Enable;
         handle->Init.I2C_AcknowledgedAddress = addressingMode;
@@ -254,24 +247,82 @@ void i2c_deinit(i2c_t *obj)
 void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 {
   uint32_t f = i2c_getTiming(obj, frequency);
+
+  // Disabling the peripheral before STOP completes can leave the bus busy.
+  // Hardware clears STOP when it detects the stop condition.
+  if (obj->isMaster) {
+    uint32_t start = GetTick();
+    while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
+      if (GetTick() - start > I2C_TIMEOUT_TICK) {
+        return;  // Leave the current timing intact if STOP is stuck.
+      }
+    }
+  }
+
   I2C_Cmd(obj->i2c, DISABLE);
-
-
   obj->handle.Init.I2C_ClockSpeed = f;
-  /* Standard mode (sm) is up to 100kHz, then it's Fast mode (fm)     */
-  /* In fast mode duty cyble bit must be set in CCR register          */
-  if (frequency > 100000) 
-  {
-    obj->handle.Init.I2C_DutyCycle       = I2C_DutyCycle_16_9;
-  }
-  else 
-  {
-    obj->handle.Init.I2C_DutyCycle       = I2C_DutyCycle_2;
-  }
   I2C_Init(obj->i2c, &(obj->handle.Init));
   I2C_Cmd(obj->i2c, ENABLE);
 
   if(obj->isMaster) I2C_AcknowledgeConfig( obj->i2c, ENABLE ); //if OWMaddr is 0x01,means masters
+}
+
+// Only a successful no-STOP write can be continued with a repeated START.
+// On failure, release our transfer without issuing STOP on another master's bus.
+// Report any acknowledge failure seen during cleanup before clearing it.
+static bool i2c_abort_transfer(I2C_TypeDef *i2c)
+{
+  if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) == RESET && (i2c->CTLR1 & I2C_CTLR1_START)) {
+    I2C_GenerateSTART(i2c, DISABLE);
+  }
+  // START may have completed and cleared itself since the first MSL read.
+  if (I2C_GetFlagStatus(i2c, I2C_FLAG_MSL) != RESET) {
+    I2C_GenerateSTOP(i2c, ENABLE);
+  }
+  if (I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
+    I2C_ClearFlag(i2c, I2C_FLAG_AF);
+    return true;
+  }
+  return false;
+}
+
+static i2c_status_e i2c_wait_for_event(I2C_TypeDef *i2c, uint32_t event, i2c_status_e nack)
+{
+  uint32_t start = GetTick();
+  // Keep a finite fallback if interrupts are masked and GetTick() is frozen.
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
+  for (;;) {
+    if (nack != I2C_OK && I2C_GetFlagStatus(i2c, I2C_FLAG_AF) != RESET) {
+      i2c_abort_transfer(i2c);
+      return nack;
+    }
+    if (I2C_CheckEvent(i2c, event)) {
+      return I2C_OK;
+    }
+    if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
+      // AF can arrive between the last poll and the timeout check.
+      bool ackFailed = i2c_abort_transfer(i2c);
+      if (ackFailed && nack != I2C_OK) {
+        return nack;
+      }
+      return I2C_TIMEOUT;
+    }
+  }
+}
+
+static i2c_status_e i2c_start_address(I2C_TypeDef *i2c, uint8_t address, uint8_t direction)
+{
+  I2C_GenerateSTART(i2c, ENABLE);
+  i2c_status_e ret = i2c_wait_for_event(i2c, I2C_EVENT_MASTER_MODE_SELECT, I2C_OK);
+  if (ret != I2C_OK) {
+    return ret;
+  }
+
+  I2C_Send7bitAddress(i2c, address, direction);
+  uint32_t event = direction == I2C_Direction_Transmitter
+                     ? I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED
+                     : I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED;
+  return i2c_wait_for_event(i2c, event, I2C_NACK_ADDR);
 }
 
 /**
@@ -293,77 +344,39 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
   // Inspiration from https://github.com/mockthebear/easy-ch32v003/tree/main/examples/i2c_scanner
 
 
-  i2c_status_e  ret = I2C_OK;
-  uint32_t tickstart = GetTick();
-  {
-    I2C_AcknowledgeConfig( obj->handle.Instance, ENABLE ); 
-    while(I2C_GetFlagStatus(obj->handle.Instance, I2C_FLAG_BUSY) != RESET)  //wait for busy
-    {
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-/**/
-// MMOLE: To allow I2C scanning, when a start condition times out the bus needs to be released
-          if(sendstop)  
-            I2C_GenerateSTOP(obj->handle.Instance, ENABLE);
-/**/
-          return I2C_TIMEOUT;
-        }
-    }
-    tickstart = GetTick();
-    I2C_GenerateSTART(obj->handle.Instance, ENABLE);
-    while(!I2C_CheckEvent(obj->handle.Instance, I2C_EVENT_MASTER_MODE_SELECT))
-    {
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-/**/
-// MMOLE: To allow I2C scanning, when a start condition times out the bus needs to be released
-          if(sendstop)  
-            I2C_GenerateSTOP(obj->handle.Instance, ENABLE);
-/**/
-          return I2C_TIMEOUT;
-        }
-    }
-    tickstart = GetTick();
-    I2C_Send7bitAddress(obj->handle.Instance, dev_address, I2C_Direction_Transmitter);
-    while(!I2C_CheckEvent(obj->handle.Instance, I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED))//{}
-    {
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-// MMOLE: To allow I2C scanning, timeout on an addresses should release the bus
-          if(sendstop)  
-            I2C_GenerateSTOP(obj->handle.Instance, ENABLE);
-          return I2C_TIMEOUT;
-        }
-    }
-
-// MMOLE: Support for I2C scanning: allow only sending the address (without actual data)
-if(size)
-{  
-    while(size)
-    {
-        if( I2C_GetFlagStatus(obj->handle.Instance, I2C_FLAG_TXE) != RESET )
-        {
-            I2C_SendData(obj->handle.Instance, *data++);
-            size--;
-        }
-    }
-
-    tickstart = GetTick();
-    while(!I2C_CheckEvent(obj->handle.Instance, I2C_EVENT_MASTER_BYTE_TRANSMITTED))
-    {
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-          return I2C_TIMEOUT;
-        }
-    }
-}   // if(size)
-
-    if(sendstop)  
-    {
-      I2C_GenerateSTOP(obj->handle.Instance, ENABLE);
+  I2C_TypeDef *i2c = obj->handle.Instance;
+  I2C_AcknowledgeConfig(i2c, ENABLE);
+  uint32_t start = GetTick();
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
+  while (I2C_GetFlagStatus(i2c, I2C_FLAG_BUSY) != RESET) {
+    if ((uint32_t)GetTick() - start > I2C_TIMEOUT_TICK || polls-- == 0) {
+      i2c_abort_transfer(i2c);
+      return I2C_TIMEOUT;
     }
   }
-  return ret;
+
+  i2c_status_e ret = i2c_start_address(i2c, dev_address, I2C_Direction_Transmitter);
+  if (ret != I2C_OK) {
+    return ret;
+  }
+
+  // An empty write is an address-only scanner probe. Otherwise the address
+  // event already includes TXE, so the first byte can be sent immediately.
+  while (size) {
+    I2C_SendData(i2c, *data++);
+    size--;
+    uint32_t event = size ? I2C_EVENT_MASTER_BYTE_TRANSMITTING
+                          : I2C_EVENT_MASTER_BYTE_TRANSMITTED;
+    ret = i2c_wait_for_event(i2c, event, I2C_NACK_DATA);
+    if (ret != I2C_OK) {
+      return ret;
+    }
+  }
+
+  if (sendstop) {
+    I2C_GenerateSTOP(i2c, ENABLE);
+  }
+  return I2C_OK;
 }
 
 /**
@@ -520,44 +533,26 @@ i2c_status_e i2c_slave_write(i2c_t *obj, uint8_t *data, uint16_t size)
 i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uint16_t size)
 {
   i2c_status_e ret = I2C_OK;
-  uint32_t tickstart = GetTick();
-
-  I2C_GenerateSTART( obj->handle.Instance, ENABLE );
-  while( !I2C_CheckEvent( obj->handle.Instance, I2C_EVENT_MASTER_MODE_SELECT ) )
-  {
-      if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-      {
-          return I2C_TIMEOUT;
-      }    
+  I2C_TypeDef *i2c = obj->handle.Instance;
+  ret = i2c_start_address(i2c, dev_address, I2C_Direction_Receiver);
+  if (ret != I2C_OK) {
+    return ret;
   }
 
-	I2C_Send7bitAddress( obj->handle.Instance, dev_address, I2C_Direction_Receiver );
-  while( !I2C_CheckEvent( obj->handle.Instance, I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED ) )
-  {
-      if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-      {
-          return I2C_TIMEOUT;
-      }
+  I2C_AcknowledgeConfig(i2c, ENABLE);
+  while (size) {
+    if (size == 1) {
+      I2C_AcknowledgeConfig(i2c, DISABLE);
+    }
+    ret = i2c_wait_for_event(i2c, I2C_EVENT_MASTER_BYTE_RECEIVED, I2C_OK);
+    if (ret != I2C_OK) {
+      return ret;
+    }
+    *data++ = I2C_ReceiveData(i2c);
+    size--;
   }
-
-  I2C_AcknowledgeConfig( obj->handle.Instance, ENABLE );  //MMOLE fix: every byte except last needs to ACK, also on repeated reads
-  while(size)
-  {
-      if(size==1) I2C_AcknowledgeConfig( obj->handle.Instance, DISABLE );  //last data needn't to ACK
-      while(I2C_GetFlagStatus( obj->handle.Instance, I2C_FLAG_RXNE ) ==  RESET)
-      {
-        // MMOLE: at occasion the CH32 would just hang while reading the response. Still unknown why. but adding a timeout may prevent this
-        if((GetTick()-tickstart) > I2C_TIMEOUT_TICK) 
-        {
-            I2C_GenerateSTOP( obj->handle.Instance, ENABLE );
-            return I2C_TIMEOUT;
-        }
-      }
-      *data++ = I2C_ReceiveData( obj->handle.Instance );
-      size--;
-  }
-  I2C_GenerateSTOP( obj->handle.Instance, ENABLE );
-  return ret;
+  I2C_GenerateSTOP(i2c, ENABLE);
+  return I2C_OK;
 }
 
 

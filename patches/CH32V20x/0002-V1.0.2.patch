@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <temperslee001@gmail.com>
+Date: Wed, 5 Jul 2023 15:47:46 +0800
+Subject: [PATCH 02/11] V1.0.2
+
+Core commit: ad69366d7b4e
+
+diff --git a/system/CH32V20x/SRC/Debug/debug.c b/system/CH32V20x/SRC/Debug/debug.c
+index d399fdd..199f1f8 100644
+--- a/system/CH32V20x/SRC/Debug/debug.c
++++ b/system/CH32V20x/SRC/Debug/debug.c
+@@ -149,7 +149,7 @@ void USART_Printf_Init(uint32_t baudrate)
+  */
+ 
+ 
+-#if 0 
++#if 0
+ //this is not necessary for arduino
+ __attribute__((used))
+ int _write(int fd, char *buf, int size)

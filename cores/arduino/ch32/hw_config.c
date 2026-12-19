@@ -14,6 +14,7 @@ void systick_init(void)
     SysTick->CTLR= 0;
     SysTick->CNT = 0;
     SysTick->CMP = SystemCoreClock / 1000 - 1;
+    systick_us_k = 1048576000u / (SystemCoreClock / 1000);  /* see getCurrentMicros() */
     SysTick->CTLR= 0xF;
     NVIC_SetPriority(SysTicK_IRQn,0xFF);
     NVIC_EnableIRQ(SysTicK_IRQn);

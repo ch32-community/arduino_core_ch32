@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TianpeiLee <temperslee001@gmail.com>
+Date: Wed, 5 Jul 2023 15:47:46 +0800
+Subject: [PATCH 2/6] V1.0.2
+
+Core commit: ad69366d7b4e
+
+diff --git a/system/CH32V00x/SRC/Debug/debug.c b/system/CH32V00x/SRC/Debug/debug.c
+index e117fac..b85c046 100644
+--- a/system/CH32V00x/SRC/Debug/debug.c
++++ b/system/CH32V00x/SRC/Debug/debug.c
+@@ -118,19 +118,20 @@ void USART_Printf_Init(uint32_t baudrate)
+  *
+  * @return  size - Data length
+  */
+-// __attribute__((used)) 
+-// int _write(int fd, char *buf, int size)
+-// {
+-//     int i;
+-
+-//     for(i = 0; i < size; i++){
+-//         while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
+-//         USART_SendData(USART1, *buf++);
+-//     }
++#if 0
++__attribute__((used)) 
++int _write(int fd, char *buf, int size)
++{
++    int i;
+ 
+-//     return size;
+-// }
++    for(i = 0; i < size; i++){
++        while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
++        USART_SendData(USART1, *buf++);
++    }
+ 
++    return size;
++}
++#endif
+ /*********************************************************************
+  * @fn      _sbrk
+  *
+diff --git a/system/CH32V00x/SRC/Ld/Link.ld b/system/CH32V00x/SRC/Ld/Link.ld
+index d25e60d..088121a 100644
+--- a/system/CH32V00x/SRC/Ld/Link.ld
++++ b/system/CH32V00x/SRC/Ld/Link.ld
+@@ -1,6 +1,6 @@
+ ENTRY( _start )
+ 
+-__stack_size = 256;
++__stack_size = 448;
+ 
+ PROVIDE( _stack_size = __stack_size );
+ 

@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devin Marx <106412270+DevinJM3@users.noreply.github.com>
+Date: Thu, 1 Oct 2026 09:31:43 -0500
+Subject: [PATCH 2/8] Fixed CI compiler warnings
+
+- Fixed C++ -Wmissing-field-initializers warning
+- Fixed compile issues with CH32VM00X
+
+Core commit: 81f3f0c05c59 (9855f30c56a1, a9542ecaf626)
+
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_adc.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_adc.c
+index dc0e185..b0f8385 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_adc.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_adc.c
+@@ -112,8 +112,11 @@
+  */
+ void ADC_DeInit(ADC_TypeDef *ADCx)
+ {
+-    RCC_PB2PeriphResetCmd(RCC_PB2Periph_ADC1, ENABLE);
+-    RCC_PB2PeriphResetCmd(RCC_PB2Periph_ADC1, DISABLE);
++    if(ADCx == ADC1)
++    {
++        RCC_PB2PeriphResetCmd(RCC_PB2Periph_ADC1, ENABLE);
++        RCC_PB2PeriphResetCmd(RCC_PB2Periph_ADC1, DISABLE);
++    }
+ }
+ 
+ /*********************************************************************
+diff --git a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
+index 3b71966..5b096ae 100644
+--- a/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
++++ b/system/CH32VM00X/SRC/Peripheral/src/ch32v00X_gpio.c
+@@ -467,7 +467,7 @@ void GPIO_EXTILineConfig(uint8_t GPIO_PortSource, uint8_t GPIO_PinSource)
+  */
+ void GPIO_IPD_Unused(void)
+ {
+-    GPIO_InitTypeDef GPIO_InitStructure = {0};
++    GPIO_InitTypeDef GPIO_InitStructure = {};
+     uint32_t chip = 0;
+     RCC_PB2PeriphClockCmd(RCC_PB2Periph_GPIOA |RCC_PB2Periph_GPIOB | RCC_PB2Periph_GPIOC | RCC_PB2Periph_GPIOD, ENABLE);
+     chip =  *( uint32_t * )0x1FFFF704 & (~0x000000F0);

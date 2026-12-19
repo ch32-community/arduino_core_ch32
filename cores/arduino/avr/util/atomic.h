@@ -2,8 +2,8 @@
  * AVR <util/atomic.h> compatibility for libraries written for AVR
  * (e.g. RadioHead). ATOMIC_BLOCK / NONATOMIC_BLOCK work as on AVR,
  * using the core's noInterrupts()/interrupts() (__disable_irq/__enable_irq).
- * The previous state is the global interrupt enable bit MIE. On QingKe V3/V4
- * (V10x, V20x, V30x, X035, L10x) main() runs in user mode, where mstatus traps,
+ * The previous state is the global interrupt enable bit MIE. On QingKe V4
+ * (V20x, V30x, X035, L10x) main() runs in user mode, where mstatus traps,
  * so MIE is read through gintenr (CSR 0x800), its user-mode mirror.
  */
 
@@ -36,7 +36,7 @@
 static __inline__ uint32_t __ch32_irq_state(void)
 {
   uint32_t state;
-#if defined(CH32V00x) || defined(CH32VM00X)
+#if defined(CH32V00x) || defined(CH32VM00X) || defined(CH32V10x)
   __asm__ volatile ("csrr %0, mstatus" : "=r"(state) :: "memory");
 #else
   __asm__ volatile ("csrr %0, 0x800" : "=r"(state) :: "memory");
@@ -44,9 +44,33 @@ static __inline__ uint32_t __ch32_irq_state(void)
   return state & 0x8;   /* MIE */
 }
 
+/* Switch only MIE. __disable_irq()/__enable_irq() also write MPIE (0x88),
+ * which mret copies back into MIE: inside an interrupt handler, a block that
+ * cleared MPIE on entry (or a cleanup that saved MIE = 0) would leave
+ * interrupts off after the handler returns. The saved state is MIE only, so
+ * MPIE must never be touched, on entry or in cleanup. Machine-mode series
+ * (mstatus) only; the others keep the core's functions. */
+static __inline__ void __ch32_mie_off(void)
+{
+#if defined(CH32V00x) || defined(CH32VM00X) || defined(CH32V10x)
+  __asm__ volatile ("csrc mstatus, %0" :: "r"(0x8) : "memory");
+#else
+  __disable_irq();
+#endif
+}
+
+static __inline__ void __ch32_mie_on(void)
+{
+#if defined(CH32V00x) || defined(CH32VM00X) || defined(CH32V10x)
+  __asm__ volatile ("csrs mstatus, %0" :: "r"(0x8) : "memory");
+#else
+  __enable_irq();
+#endif
+}
+
 static __inline__ uint8_t __ch32_irq_off_ret1(void)
 {
-  __disable_irq();
+  __ch32_mie_off();
   __asm__ volatile ("" ::: "memory");
   return 1;
 }
@@ -54,7 +78,7 @@ static __inline__ uint8_t __ch32_irq_off_ret1(void)
 static __inline__ uint8_t __ch32_irq_on_ret1(void)
 {
   __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
-  __enable_irq();
+  __ch32_mie_on();
   __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
   return 1;
 }
@@ -63,10 +87,10 @@ static __inline__ void __ch32_irq_restore(const uint32_t *state)
 {
   if (*state) {
     __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
-    __enable_irq();
+    __ch32_mie_on();
     __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
   } else {
-    __disable_irq();
+    __ch32_mie_off();
     __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier after disabling interrupts
   }
 }
@@ -75,14 +99,14 @@ static __inline__ void __ch32_irq_force_on(const uint32_t *state)
 {
   (void)state;
   __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
-  __enable_irq();
+  __ch32_mie_on();
   __asm__ volatile ("" ::: "memory");  // MxRD: compiler barrier before and after enabling interrupts
 }
 
 static __inline__ void __ch32_irq_force_off(const uint32_t *state)
 {
   (void)state;
-  __disable_irq();
+  __ch32_mie_off();
   __asm__ volatile ("" ::: "memory");
 }
 

@@ -11,6 +11,7 @@ version=1.2
 toolchain_dir={runtime.tools.riscv-gcc-15.0.0.path}
 openocd_dir={runtime.tools.openocd-2.12.path}
 
+
 # Compile variables
 # ----------------------
 compiler.ch.extra_include="-I{build.source.path}" "-I{build.core.path}" "-I{build.core.path}/avr/" "-I{build.core.path}/ch32/" "-I{build.core.path}/ch32/lib/" "-I{build.system.path}/{build.series}/USER/" "-I{build.system.path}/{build.series}/SRC/Core/" "-I{build.system.path}/{build.series}/SRC/Debug/" "-I{build.system.path}/{build.series}/SRC/Startup/" "-I{build.system.path}/{build.series}/SRC/Peripheral/inc/" "-I{build.system.path}/{build.series}/SRC/Peripheral/src/" "-I{runtime.platform.path}/libraries/Network/lwip/src/include"
@@ -56,9 +57,9 @@ compiler.extra_flags=-march={build.march} -mabi={build.mabi} -msmall-data-limit=
 
 compiler.S.flags={compiler.extra_flags} -x assembler-with-cpp {build.flags.clock} "-I{build.system.path}/{build.series}/SRC/Startup/" "-I{build.core.path}/ch32/"
 
-compiler.c.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {compiler.warning_flags} -std=gnu99 -MMD {compiler.ch.extra_include}
+compiler.c.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {build.flags.compatibility} {compiler.warning_flags} -std=gnu99 -MMD {compiler.ch.extra_include}
 
-compiler.cpp.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {compiler.warning_flags} -std={compiler.cpp.std}  -fno-threadsafe-statics  -fno-rtti -fno-exceptions -fno-use-cxa-atexit -MMD {compiler.ch.extra_include} -fpermissive -DCH32_LIB_DISCOVERY_PHASE={build.library_discovery_phase}
+compiler.cpp.flags={build.flags.clock} {compiler.extra_flags} {compiler.peripheral_flags} -c {build.flags.optimize} {build.flags.debug} {build.flags.compatibility} {compiler.warning_flags} -std={compiler.cpp.std}  -fno-threadsafe-statics  -fno-rtti -fno-exceptions -fno-use-cxa-atexit -MMD {compiler.ch.extra_include} -fpermissive -DCH32_LIB_DISCOVERY_PHASE={build.library_discovery_phase}
 build.library_discovery_phase=0
 
 compiler.ar.flags=rcs
@@ -128,6 +129,8 @@ build.flags.fp=
 build.flags.clock=
 build.flags.optimize=
 build.flags.debug=
+# Set by Tools > Hardware compatibility. -DENSURE_COMPATIBILITY makes hardware libraries use the WCH SPL instead of direct register access; see README.md.
+build.flags.compatibility=
 build.flags.ldspecs=
 build.flash_offset=0
 
@@ -180,11 +183,6 @@ recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -A "{build.path}/{build
 recipe.size.regex=^(?:\.text|\.data|\.rodata)\s+([0-9]+).*
 recipe.size.regex.data=^(?:\.data|\.bss|\.noinit)\s+([0-9]+).*
 
-
-
-
-
-
 # Uploader tool
 ## WCH-LinkE
 tools.WCH_linkE.path={openocd_dir}/bin/
@@ -192,10 +190,10 @@ tools.WCH_linkE.cmd=openocd
 tools.WCH_linkE.upload.params.verbose=
 tools.WCH_linkE.upload.params.quiet=
 tools.WCH_linkE.upload.config={runtime.tools.openocd.path}/bin/wch-riscv.cfg
+# macOS: OpenOCD keeps MounRiver's folder layout
+tools.WCH_linkE.path.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/
+tools.WCH_linkE.upload.config.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/wch-riscv.cfg
 tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -c init -c halt -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
-
-#tools.WCH_linkE.upload.pattern="{path}{cmd}" -f {upload.config} -c init -c halt -c "program {{build.path}/{build.project_name}.elf}; verify_image {{build.path}/{build.project_name}.elf}; wlink_reset_resume;  exit;"
-
 
 ## WCH-ISP
 tools.wchisp.path={runtime.tools.wchisp.path}/
@@ -212,7 +210,8 @@ tools.uf2.python={runtime.tools.pqt-python3-1.0.1-base-3a57aed-1.path}/python3
 tools.uf2.convert.pattern="{tools.uf2.python}" -I "{runtime.platform.path}/tools/uf2/uf2conv.py" -c -f {build.uf2_family} -b {build.flash_offset} -o "{build.path}/{build.project_name}.uf2" "{build.path}/{build.project_name}.bin"
 tools.uf2.upload.params.verbose=
 tools.uf2.upload.params.quiet=
-tools.uf2.upload.pattern="{tools.uf2.python}" -I "{runtime.platform.path}/tools/uf2/upload.py" --volume "{serial.port}" --family {build.uf2_family} --base {build.flash_offset} "{build.path}/{build.project_name}.bin"
+# Upload runs in the tool's namespace. IDE 1.x only exposes the short key here.
+tools.uf2.upload.pattern="{python}" -I "{runtime.platform.path}/tools/uf2/upload.py" --volume "{serial.port}" --board-id "{build.uf2_board_id}" --family {build.uf2_family} --base {build.flash_offset} "{build.path}/{build.project_name}.bin"
 
 
 # Debugger configuration (general options)
@@ -228,3 +227,7 @@ debug.server=openocd
 debug.server.openocd.path={openocd_dir}/bin/openocd
 debug.server.openocd.scripts_dir={openocd_dir}/scripts
 debug.server.openocd.script={openocd_dir}/bin/wch-riscv.cfg
+
+debug.server.openocd.path.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/openocd
+debug.server.openocd.scripts_dir.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/
+debug.server.openocd.script.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/wch-riscv.cfg

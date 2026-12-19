@@ -14,6 +14,13 @@ repository's secrets and permissions to fetch the summary and post the PR commen
 - As `target_name` use  board family name (e.g. `ch32v20x`) or variant name (eg. `ch32vm00x-v002`)
 - When using a variant, make sure to include the pnum in the fqbn parameter of the `build_cmd`: `--fqbn ch32-community:ch32v:CH32VM00X_EVT:pnum=CH32V002F4,dbg=enable_sym`
 
+### boards.txt check
+
+`check_boards_txt.yml` runs `python3 tools/makeboards.py --check`, which fails with a diff
+when `boards.txt` differs from what `tools/makeboards.py` generates. Don't edit `boards.txt`
+by hand: change `tools/makeboards.py` (e.g. add a board to the `pnums` of its series) and run
+`python3 tools/makeboards.py` to regenerate `boards.txt`.
+
 ### Autmatic build of examples 
 
 CH32V4x7 builds cover both the Adafruit Metro CH32V407 and CH32V467 at the

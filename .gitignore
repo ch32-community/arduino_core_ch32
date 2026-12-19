@@ -1,1 +1,4 @@
 .vscode
+# tools/wch_sdk.py: upstream clones
+/.cache/
+__pycache__/

@@ -337,7 +337,9 @@ void uart_deinit(serial_t *obj)
 #if !UART_HAS_ENABLED_PORTS
   (void)obj;
 #else
-  if ((obj == NULL) || (obj->index >= UART_NUM)) {
+  /* Never started (begin() not called, or it failed on an unmapped pin):
+     index is still 0 = USART1, so resetting it would kill Serial */
+  if ((obj == NULL) || (obj->index >= UART_NUM) || (uart_handlers[obj->index] != &(obj->handle))) {
     return;
   }
 

@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maxint R&D <mm_rd@maxint.nl>
+Date: Wed, 7 Oct 2026 21:01:09 +0200
+Subject: [PATCH 3/6] Disable unused _write function to avoid compiler warning.
+
+Disable the _write function for compatibility with other family members and to avoid warnings.
+
+Core commit: 548cbb8548a0
+
+diff --git a/system/CH32V30x/SRC/Debug/debug.c b/system/CH32V30x/SRC/Debug/debug.c
+index 0abd731..b89886f 100644
+--- a/system/CH32V30x/SRC/Debug/debug.c
++++ b/system/CH32V30x/SRC/Debug/debug.c
+@@ -153,7 +153,9 @@ void USART_Printf_Init(uint32_t baudrate)
+  * @return  size: Data length
+  */
+ 
+-#if 1
++#if 0
++// MxRD: changed to "#if 0" because other family members also have this disabled. 
++// V20x says it's not needed for Arduino and it gave a warning for unused parameter fd,
+ __attribute__((used)) int _write(int fd, char *buf, int size)
+ {
+     int i;

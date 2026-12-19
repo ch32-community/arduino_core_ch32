@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Maximilian Gerhardt <maximilian.gerhardt@rub.de>
+Date: Fri, 11 Dec 2026 13:17:23 +0100
+Subject: [PATCH 10/11] CH32V203RB: build for the D8 class (startup file, IRQ
+ numbers, handlers)
+
+The CH32V203RB used build.chip=CH32V203, so it was built as a CH32V20x_D6:
+the D6 startup file with a vector table that ends at index 62, while the RB
+has Ethernet, TIM5, UART4 (66), DMA1_CH8 and OSC32K interrupts on the D8
+numbering. The variant's boards_entry.txt already names CH32V203xB.
+
+- boards.txt (via makeboards.py): CH32V203RB uses build.chip=CH32V203xB.
+- ch32v20x.h: without a class macro, take it from the chip define
+  (CH32V208 -> D8W, CH32V203xB -> D8, else D6). Before, every file but the
+  startup file was built as D6 for the RB and the V208 in the Arduino IDE.
+- ch32_def_build.h: a class macro wins over the chip, as PlatformIO passes
+  e.g. -DCH32V203 -DCH32V20x_D8 for the RB.
+- ch32v20x_misc.c: drop the TODO and #warning markers at the D8 and D8W
+  handlers, which are now selected for these chips.
+
+Core commit: 2a9ae614f1fb
+
+diff --git a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
+index ef111a1..8f28b82 100644
+--- a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
++++ b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
+@@ -15,10 +15,15 @@ extern "C" {
+ #endif
+ 
+ #if !defined(CH32V20x_D8W) && !defined(CH32V20x_D8) && !defined(CH32V20x_D6)
++/* Arduino: the class follows the chip define (build.chip), like in ch32_def_build.h,
++   so every file is built for the class of the startup file */
++#if defined(CH32V208)
++#define CH32V20x_D8W             /* CH32V208 */
++#elif defined(CH32V203xB)
++#define CH32V20x_D8              /* CH32V203RBT6 */
++#else
+ #define CH32V20x_D6              /* CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8 */
+-//#define CH32V20x_D8              /* CH32V203RBT6 */
+-//#define CH32V20x_D8W             /* CH32V208 */
+-
++#endif
+ #endif
+ 
+ #define __MPU_PRESENT             0                   /* Other CH32 devices does not provide an MPU */
+diff --git a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
+index 8cab5fb..783e32b 100644
+--- a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
++++ b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
+@@ -118,9 +118,8 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
+         #define CH32V20x_D6     // CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8
+         //#define CH32V20x_D8   // CH32V203RBT6
+         //#define CH32V20x_D8W  // CH32V208
+-   Currently it seems the only properly supported branch is CH32V20x_D6 and since the build.txt doesn't selects _D8, 
+-   it's (incorrectly) also used for CH32V203RBT6.
+-   TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
++   ch32v20x.h now also picks the class macro from build.chip, so C code gets
++   CH32V20x_D8 for CH32V203xB (CH32V203RBT6) and CH32V20x_D8W for CH32V208 as well.
+ */
+ 
+ #if defined(CH32V20x_D6) || defined(CH32V20x_D8) ||defined(CH32V20x_D8W)
+@@ -188,8 +187,6 @@ __attribute__ ((weak)) void DMA1_Channel8_IRQHandler (void) __attribute__ ((weak
+ #endif // defined(CH32V20x_D6/D8/D8W)
+ #if defined(CH32V20x_D8) || defined(CH32V20x_D8W)
+   // V20x D8 adds Ethernet, TIM5, and oscillator handlers. 
+-  // TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
+-  #warning D8-D8W handlers for Ethernet, TIM5, and oscillator are included.
+ __attribute__ ((weak)) void ETH_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
+ __attribute__ ((weak)) void ETHWakeUp_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
+ __attribute__ ((weak)) void TIM5_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
+@@ -198,8 +195,6 @@ __attribute__ ((weak)) void OSCWakeUp_IRQHandler (void) __attribute__ ((weak, al
+ #endif // defined(CH32V20x_D8/D8W)
+ #if defined(CH32V20x_D8W)
+   // V20x D8W also adds BB_IRQHandler and LLE_IRQHandler.
+-  // TODO: defines CH32V20x_D8 and CH32V20x_D8W are currently not set by the board selection!
+-  #warning D8W handlers BB_IRQHandler and LLE_IRQHandler are included.
+ __attribute__ ((weak)) void BB_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
+ __attribute__ ((weak)) void LLE_IRQHandler (void) __attribute__ ((weak, alias ("while1_handler")));
+ #endif // defined(CH32V20x_D8W)
