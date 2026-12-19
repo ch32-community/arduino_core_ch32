@@ -40,10 +40,14 @@ typedef enum _eAnalogReference {
 extern void analogReference(eAnalogReference ulMode) ;
 
 /*
- * \brief Writes an analog value (PWM wave) to a pin.
+ * \brief Writes an analog value using a DAC or PWM, or a digital level as fallback.
  *
- * \param ulPin
- * \param ulValue
+ * On boards with PIN_DAC0 and PIN_DAC1, the first write configures the
+ * selected DAC pin. Use analogWriteResolution(12) for the range 0 to 4095.
+ * Calling pinMode() on that pin releases only its DAC channel.
+ *
+ * \param ulPin Output pin or DAC pin alias.
+ * \param ulValue Output value at the current analogWriteResolution().
  */
 extern void analogWrite(uint32_t ulPin, uint32_t ulValue) ;
 

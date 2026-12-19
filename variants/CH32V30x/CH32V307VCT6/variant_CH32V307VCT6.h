@@ -73,6 +73,8 @@
 
 #define PA4_ALT2                (PA4  | ALT2) //for DAC_Channel1
 #define PA5_ALT2                (PA5  | ALT2) //for DAC_Channel2
+#define PIN_DAC0                PA4_ALT2
+#define PIN_DAC1                PA5_ALT2
 
 
 
