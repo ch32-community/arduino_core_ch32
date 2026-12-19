@@ -24,7 +24,7 @@ PB7/D18/UDP/SDA=PA14/D14/SWCLK
 
 ### MAIN FEATURES/LIMITATIONS ###
 
- - Max 17 I/O pins, PWM/ADC/I2C/UART/SPI
+ - Max 17 I/O pins, PWM/ADC/I2C/2xUART/SPI
  - RST can not be used as GPIO pin. It only functions as reset pin (active low)
  - SWDIO/SWCLK are on PA13/PA14. These are shared with PB6/UDM/SCL and PB7/UDP/SDA. Beware of bricking! 
    When used as GPIO pin, shared pins can not both be output and the programming function can be blocked. 

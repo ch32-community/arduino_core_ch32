@@ -25,7 +25,7 @@ PA11/UDM=PA13/SWCLK
 
 ### MAIN FEATURES/LIMITATIONS ###
 
- - Max 19 I/O pins, PWM/ADC/2xUART/SPI  no I2C!
+ - Max 19 I/O pins, PWM/ADC/2xUART/SPI. NOTE: F8U6 has no I2C!
  - Missing pins: SPI2 misses SCK pin. I2C2 is not avaialable on PB10/PB11. No pin for external reset.
  - SWDIO+SWCLK are needed for programming. These are shared with UDM/UDP, preventing simultaneous use of these functions.
  - SWDIO is on PA13, SWCLK is on PA14. Beware of bricking! When used as GPIO pin, the SWIO function can be blocked.  
