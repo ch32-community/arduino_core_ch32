@@ -175,13 +175,18 @@ jobs:
           fi
           rm -f headers.txt
 
-      - name: Checkout the core (with submodules)
+      - name: Checkout the core
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.decide.outputs.sha }}
           persist-credentials: false
           path: project
-          submodules: recursive
+
+      # Submodules come from a cache keyed on their pinned commits.
+      - name: Check out submodules
+        uses: ./project/.github/actions/submodules
+        with:
+          path: project
 
       - name: Stamp the version into platform.txt
         working-directory: project
