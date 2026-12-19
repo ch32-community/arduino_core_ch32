@@ -136,6 +136,13 @@ void I2C_Init(I2C_TypeDef *I2Cx, I2C_InitTypeDef *I2C_InitStruct)
     pclk1 = rcc_clocks.PCLK1_Frequency;
     freqrange = (uint16_t)(pclk1 / 1000000);
     tmpreg |= freqrange;
+
+    /* WCH SDK: cap the value used for the rise time register (RTR, 6 bits);
+     * PCLK1 runs at up to 144 MHz. */
+    if(freqrange >= 60)
+    {
+        freqrange = 60;
+    }
     I2Cx->CTLR2 = tmpreg;
 
     I2Cx->CTLR1 &= CTLR1_PE_Reset;

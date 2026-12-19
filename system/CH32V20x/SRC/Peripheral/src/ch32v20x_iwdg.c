@@ -90,6 +90,8 @@ void IWDG_ReloadCounter(void)
 void IWDG_Enable(void)
 {
     IWDG->CTLR = CTLR_KEY_Enable;
+    /* WCH SDK 2.5: wait until the LSI the watchdog runs on is ready. */
+    while((RCC->RSTSCKR & 0x2)==RESET);
 }
 
 /*********************************************************************

@@ -55,8 +55,8 @@
 #define EEPROM_ADDRESS             ((uint32_t)0x8070000)
 
 /* Delay definition */
-#define EraseTimeout               ((uint32_t)0x000B0000)
-#define ProgramTimeout             ((uint32_t)0x00005000)
+#define EraseTimeout               ((uint32_t)0x10000000)
+#define ProgramTimeout             ((uint32_t)0x10000000)
 
 /*********************************************************************
  * @fn      FLASH_Unlock
@@ -805,6 +805,10 @@ void FLASH_Unlock_Fast(void)
  */
 void FLASH_Lock_Fast(void)
 {
+    /* WCH SDK V1.0.2: fast program mode is locked by FLOCK (bit 15); LOCK
+     * (bit 7) alone left it unlocked. FLASH_Unlock_Fast() opens both, so
+     * close both, as WCH's FLASH_ROM_WRITE() does. */
+    FLASH->CTLR |= CR_FAST_LOCK_Set;
     FLASH->CTLR |= CR_LOCK_Set;
 }
 

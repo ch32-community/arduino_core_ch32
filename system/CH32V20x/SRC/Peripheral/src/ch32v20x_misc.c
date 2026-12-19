@@ -56,13 +56,15 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
     }
     else if(NVIC_Priority_Group == NVIC_PriorityGroup_1)
     {
+        /* WCH SDK 2.5: with nesting on (startup sets INTSYSCR.INESTEN), the
+         * priority byte is bit 7 preemption, bits 6:5 subpriority, 4:0 reserved. */
         if(NVIC_InitStruct->NVIC_IRQChannelPreemptionPriority == 1)
         {
-            NVIC_SetPriority(NVIC_InitStruct->NVIC_IRQChannel, (1 << 7) | (NVIC_InitStruct->NVIC_IRQChannelSubPriority << 4));
+            NVIC_SetPriority(NVIC_InitStruct->NVIC_IRQChannel, (1 << 7) | (NVIC_InitStruct->NVIC_IRQChannelSubPriority << 5));
         }
         else
         {
-            NVIC_SetPriority(NVIC_InitStruct->NVIC_IRQChannel, (0 << 7) | (NVIC_InitStruct->NVIC_IRQChannelSubPriority << 4));
+            NVIC_SetPriority(NVIC_InitStruct->NVIC_IRQChannel, (0 << 7) | (NVIC_InitStruct->NVIC_IRQChannelSubPriority << 5));
         }
     }
     else if(NVIC_Priority_Group == NVIC_PriorityGroup_2)
