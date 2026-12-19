@@ -9,7 +9,7 @@ PROVIDE( _stack_size = __stack_size );
 
 MEMORY
 {  
-/* CH32V20x_D6 - CH32V203F6-CH32V203G6-CH32V203K6-CH32V203C6 */
+/* CH32V20x_D6 - CH32V203F6-CH32V203G6-CH32V203C6 */
 /*
 	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 32K
 	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 10K
@@ -51,6 +51,16 @@ SECTIONS
       *(.vector);
 	  . = ALIGN(64);
   } >FLASH AT>FLASH
+
+	/* time-critical code (WCH's BLE library on the CH32V208): first in flash,
+	   so it is in the zero-wait area also when the code is larger than it */
+	.highcode :
+	{
+		. = ALIGN(4);
+		*(.highcode);
+		*(.highcode.*);
+		. = ALIGN(4);
+	} >FLASH AT>FLASH
 
 	.text :
 	{

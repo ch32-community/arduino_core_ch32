@@ -12,7 +12,7 @@ Subject: [PATCH 04/11] Add ch32v203g6 evt, correct define linker script flash
 Core commit: 92beac390cc5
 
 diff --git a/system/CH32V20x/SRC/Ld/Link.ld b/system/CH32V20x/SRC/Ld/Link.ld
-index 468a642..1b88855 100644
+index 0385dbb..06c6cc3 100644
 --- a/system/CH32V20x/SRC/Ld/Link.ld
 +++ b/system/CH32V20x/SRC/Ld/Link.ld
 @@ -1,7 +1,9 @@

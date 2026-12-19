@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Community-PIO-CH32V <noreply@github.com>
+Date: Sat, 19 Dec 2026 13:57:44 +0100
+Subject: [PATCH] ch32v20x_usb.h: open the extern "C" block once
+
+WCH's V2.5 header opens extern "C" twice and closes it once, so a C++
+file that includes it doesn't compile (unbalanced brace at the end of the
+file). The core doesn't include the header; this is for sketches that
+do. Found by CodeRabbit in #239.
+
+diff --git a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usb.h b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usb.h
+index 1a7c9ce..161683b 100644
+--- a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usb.h
++++ b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usb.h
+@@ -17,10 +17,6 @@
+ extern "C" {
+ #endif
+ 
+-#ifdef __cplusplus
+- extern "C" {
+-#endif
+-
+ /*******************************************************************************/
+ /* Header File */
+ #include "stdint.h"

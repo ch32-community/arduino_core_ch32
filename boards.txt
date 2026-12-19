@@ -794,7 +794,7 @@ CH32V20x_EVT.menu.pnum.CH32V203RB.build.ch_extra_lib=-lprintf
 
 CH32V20x_EVT.menu.pnum.CH32V208WB=CH32V208WBU6 QFN68 EVT
 CH32V20x_EVT.menu.pnum.CH32V208WB.node=NODE_V208WB
-CH32V20x_EVT.menu.pnum.CH32V208WB.upload.maximum_size=131072
+CH32V20x_EVT.menu.pnum.CH32V208WB.upload.maximum_size=458752
 CH32V20x_EVT.menu.pnum.CH32V208WB.upload.maximum_data_size=65536
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.mcu=QingKe-V4C
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.board=CH32V208WB

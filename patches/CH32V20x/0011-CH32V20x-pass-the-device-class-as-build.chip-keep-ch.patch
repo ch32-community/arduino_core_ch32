@@ -20,10 +20,10 @@ ch32v20x.h directly, is built for the class of the startup file.
 Core commit: 309d2c18fd1c
 
 diff --git a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
-index 8f28b82..ef111a1 100644
+index f2dac80..4075c12 100644
 --- a/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
 +++ b/system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h
-@@ -15,15 +15,10 @@ extern "C" {
+@@ -17,15 +17,10 @@ extern "C" {
  #endif
  
  #if !defined(CH32V20x_D8W) && !defined(CH32V20x_D8) && !defined(CH32V20x_D6)
@@ -34,19 +34,19 @@ index 8f28b82..ef111a1 100644
 -#elif defined(CH32V203xB)
 -#define CH32V20x_D8              /* CH32V203RBT6 */
 -#else
- #define CH32V20x_D6              /* CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8 */
+ #define CH32V20x_D6              /* CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K8-CH32V203C6-CH32V203C8-CH32V203G8*/
 -#endif
-+//#define CH32V20x_D8              /* CH32V203RBT6 */
++//#define CH32V20x_D8              /* CH32V203RBT */
 +//#define CH32V20x_D8W             /* CH32V208 */
 +
  #endif
  
  #define __MPU_PRESENT             0                   /* Other CH32 devices does not provide an MPU */
 diff --git a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
-index 783e32b..488e597 100644
+index 667a9c8..5e87ff2 100644
 --- a/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
 +++ b/system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c
-@@ -118,8 +118,9 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
+@@ -92,8 +92,9 @@ void NVIC_Init(NVIC_InitTypeDef *NVIC_InitStruct)
          #define CH32V20x_D6     // CH32V203F6-CH32V203F8-CH32V203G6-CH32V203G8-CH32V203K6-CH32V203K8-CH32V203C6-CH32V203C8
          //#define CH32V20x_D8   // CH32V203RBT6
          //#define CH32V20x_D8W  // CH32V208
