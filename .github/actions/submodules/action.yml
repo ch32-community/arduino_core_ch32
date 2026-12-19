@@ -1,0 +1,60 @@
+name: Check out submodules (cached)
+description: >
+  Checks out the submodules of a repository that actions/checkout fetched with
+  submodules off. Their git data (.git/modules) is cached, keyed on the commits
+  the superproject pins, so most runs fetch nothing from the submodules' hosts.
+  On a cache miss it fetches them with retries and saves the cache.
+
+inputs:
+  path:
+    description: Path of the checkout, as given to actions/checkout.
+    default: .
+
+runs:
+  using: composite
+  steps:
+    # The pinned commits (gitlinks) and the URLs decide what gets fetched, so
+    # a submodule bump or a URL change starts a new cache.
+    - name: Compute submodule cache key
+      id: key
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      run: |
+        HASH=$( { git ls-tree -r HEAD | grep '^160000 ' || true; cat .gitmodules 2>/dev/null || true; } | sha256sum | cut -c1-16)
+        echo "key=submodules-$HASH" >> "$GITHUB_OUTPUT"
+
+    - name: Restore submodule cache
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.path }}/.git/modules
+        key: ${{ steps.key.outputs.key }}
+
+    # With the cache restored the pinned commits are already in .git/modules,
+    # so git checks them out without fetching. On a miss it fetches; a stuck
+    # connection is cut off after 3 minutes and retried, rather than waiting
+    # out git's 5 minute connect timeout once and failing.
+    - name: Check out submodules
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      run: |
+        git submodule sync --recursive
+        for TRY in 1 2 3; do
+          if timeout 180 git -c protocol.version=2 submodule update --init --force --depth=1 --recursive; then
+            exit 0
+          fi
+          echo "::warning::Submodule fetch failed (attempt $TRY of 3)"
+          sleep $((TRY * 15))
+        done
+        echo "::error::Could not fetch the submodules after 3 attempts"
+        exit 1
+
+    # Parallel jobs that all missed race to save the same key; the losers only
+    # warn, so a failed save never fails the job.
+    - name: Save submodule cache
+      if: steps.restore.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.path }}/.git/modules
+        key: ${{ steps.key.outputs.key }}
