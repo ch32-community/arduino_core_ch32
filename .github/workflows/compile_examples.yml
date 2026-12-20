@@ -29,19 +29,28 @@ jobs:
       jobs: ${{ steps.list.outputs.jobs }}
       toolchain-key: ${{ steps.key.outputs.key }}
     steps:
+      # Same path as the build jobs: the cache is versioned by path, so only
+      # an entry saved from arduino_core_ch32/.git/modules is one they restore.
       - name: Checkout Custom Core
         uses: actions/checkout@v7
+        with:
+          path: arduino_core_ch32
 
       # Fills the submodule cache once, before the build jobs start, so they
-      # restore it instead of each cloning the submodules.
+      # restore it instead of each cloning the submodules. Listing the jobs
+      # does not need the submodules, so a failed warm-up does not block the
+      # build jobs: each then fetches the submodules itself.
       - name: Check out submodules
-        uses: ./.github/actions/submodules
+        continue-on-error: true
+        uses: ./arduino_core_ch32/.github/actions/submodules
+        with:
+          path: arduino_core_ch32
 
       # The job list comes from all_boards in build_examples.py, so a board
       # added there is built here without editing this file.
       - name: List build jobs
         id: list
-        run: echo "jobs=$(python3 tools/build_examples.py --list)" >> "$GITHUB_OUTPUT"
+        run: echo "jobs=$(python3 arduino_core_ch32/tools/build_examples.py --list)" >> "$GITHUB_OUTPUT"
 
       # The key follows the board-manager index: a new platform or toolchain
       # release changes the index and so starts a new cache.
