@@ -185,6 +185,8 @@ recipe.size.regex.data=^(?:\.data|\.bss|\.noinit)\s+([0-9]+).*
 
 # Uploader tool
 ## WCH-LinkE
+# boards.txt sets upload.openocd_flags where a chip needs more, e.g. "wch_riscv unfreeze"
+upload.openocd_flags=
 tools.WCH_linkE.path={openocd_dir}/bin/
 tools.WCH_linkE.cmd=openocd
 tools.WCH_linkE.upload.params.verbose=
@@ -193,7 +195,7 @@ tools.WCH_linkE.upload.config={runtime.tools.openocd.path}/bin/wch-riscv.cfg
 # macOS: OpenOCD keeps MounRiver's folder layout
 tools.WCH_linkE.path.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/
 tools.WCH_linkE.upload.config.macosx={openocd_dir}/OpenOCD/OpenOCD/bin/wch-riscv.cfg
-tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -c init -c halt -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
+tools.WCH_linkE.upload.pattern="{path}{cmd}" -f "{upload.config}" -c init {upload.openocd_flags} -c halt -c "program {{build.path}/{build.project_name}.elf} verify; wlink_reset_resume; exit;"
 
 ## WCH-ISP
 tools.wchisp.path={runtime.tools.wchisp.path}/

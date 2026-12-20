@@ -806,6 +806,7 @@ CH32V20x_EVT.menu.pnum.CH32V208WB.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.ch_extra_lib=-lprintf
+CH32V20x_EVT.menu.pnum.CH32V208WB.upload.openocd_flags=-c "wch_riscv unfreeze"
 
 CH32V20x_EVT.menu.pnum.CH32V203G8=CH32V203G8 QSOP28
 CH32V20x_EVT.menu.pnum.CH32V203G8.node=NODE_V203G8
