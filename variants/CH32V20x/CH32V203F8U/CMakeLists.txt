@@ -20,7 +20,7 @@ target_link_libraries(variant INTERFACE variant_usage)
 
 add_library(variant_bin STATIC EXCLUDE_FROM_ALL
   PeripheralPins.c
-  variant_CH32V203F8Ucpp
+  variant_CH32V203F8U.cpp
 )
 target_link_libraries(variant_bin PUBLIC variant_usage)
 

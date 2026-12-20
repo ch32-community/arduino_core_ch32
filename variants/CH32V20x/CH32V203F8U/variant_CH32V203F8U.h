@@ -15,8 +15,9 @@
 /* ENABLE Peripherals */
 #define                         ADC_MODULE_ENABLED
 #define                         UART_MODULE_ENABLED
-#define                         SPI_MODULE_ENABLED  
-#define                         I2C_MODULE_ENABLED
+#define                         SPI_MODULE_ENABLED 
+// As confirmed via E-Mail by WCH, the CH32V203F8U6 package does not support I2C 
+//#define                         I2C_MODULE_ENABLED
 #define                         TIM_MODULE_ENABLED
 
 /* CH32V203F8U6 (QFN20) Pins: PA0-5/7-14, PB0/1/10/11/14/15 PA11/UDM=PA14/SWC, PA12/UDP=PA13/SWD */
@@ -132,13 +133,15 @@
   #define PIN_SPI_SCK           PA5
 #endif
 
-// I2C definitions
+// I2C definitions - As confirmed via E-Mail by WCH, the CH32V203F8U6 package does not support I2C
+/*
 #ifndef PIN_WIRE_SDA
-  #define PIN_WIRE_SDA          PB11  // I2C2_SDA, was I2C1 PB7
+  #define PIN_WIRE_SDA          PB11  // I2C2_SDA
 #endif
 #ifndef PIN_WIRE_SCL
-  #define PIN_WIRE_SCL          PB10  // I2C2_SCL, was I2C1 PB6
+  #define PIN_WIRE_SCL          PB10  // I2C2_SCL
 #endif
+*/
 
 // Timer Definitions
 // Use TIM6/TIM7 when possible as servo and tone don't need GPIO output pin
