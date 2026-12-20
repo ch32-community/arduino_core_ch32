@@ -1227,42 +1227,35 @@ static bool bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, c
   // in a handler the stack is busy: send once, don't wait
   bool canWait = !bleStackBusy();
   uint32_t start = millis();
+  // notification and indication have the same layout. The value is copied once, before the
+  // stack runs: a central's write during a retry changes the characteristic's buffer.
+  attHandleValueNoti_t msg;
+  msg.handle = handle;
+  msg.len = len;
+  msg.pValue = NULL;
   for (;;) {
     bStatus_t status;
-    if (opcode == ATT_HANDLE_VALUE_NOTI) {
-      attHandleValueNoti_t noti;
-      noti.handle = handle;
-      noti.len = len;
-      noti.pValue = (uint8_t*)GATT_bm_alloc(connHandle, ATT_HANDLE_VALUE_NOTI, len, NULL, 0);
-      if (noti.pValue == NULL) {
-        status = bleNoResources;
-      } else {
-        memcpy(noti.pValue, value, len);
-        status = GATT_Notification(connHandle, &noti, FALSE);
-        if (status != SUCCESS) {
-          GATT_bm_free((gattMsg_t*)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
+    if (msg.pValue == NULL) {
+      msg.pValue = (uint8_t*)GATT_bm_alloc(connHandle, opcode, len, NULL, 0);
+      if (msg.pValue != NULL) {
+        memcpy(msg.pValue, value, len);
       }
+    }
+    if (msg.pValue == NULL) {
+      status = bleNoResources;
+    } else if (opcode == ATT_HANDLE_VALUE_NOTI) {
+      status = GATT_Notification(connHandle, &msg, FALSE);
     } else {
-      attHandleValueInd_t ind;
-      ind.handle = handle;
-      ind.len = len;
-      ind.pValue = (uint8_t*)GATT_bm_alloc(connHandle, ATT_HANDLE_VALUE_IND, len, NULL, 0);
-      if (ind.pValue == NULL) {
-        status = bleNoResources;
-      } else {
-        memcpy(ind.pValue, value, len);
-        *cnf = false;
-        status = GATT_Indication(connHandle, &ind, FALSE, bleStackTaskId());
-        if (status != SUCCESS) {
-          GATT_bm_free((gattMsg_t*)&ind, ATT_HANDLE_VALUE_IND);
-        }
-      }
+      *cnf = false;
+      status = GATT_Indication(connHandle, (attHandleValueInd_t*)&msg, FALSE, bleStackTaskId());
     }
     if (status == SUCCESS) {
-      return true;
+      return true;  // the stack owns the buffer now
     }
     if (!canWait || status == bleNotConnected || !bleUp(connHandle) || millis() - start > 100) {
+      if (msg.pValue != NULL) {
+        GATT_bm_free((gattMsg_t*)&msg, opcode);
+      }
       return false;
     }
     // TX buffers full, or the last indication isn't confirmed yet: let the stack run, then retry
