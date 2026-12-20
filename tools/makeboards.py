@@ -70,7 +70,7 @@ def uart1_pinmaps(*pinmaps):
 #                chip (build.chip, default: the board id), node (default: NODE_<id without CH32>),
 #                ldscript (build.ldscript), spi (SPI on by default, with peripherals)
 #   serial:      Serial menu entries (key, label, flags) between "Board Default" and "No Serial"
-#   peripherals: label of "SPI enabled" in the peripheral menus (series without: no menus)
+#   labelSPIen:  label of "SPI enabled" in the peripheral menus (series without: no menus)
 #   usb:         USB menu entries (usb_list)
 #   hsi, hse:    clock menu entries in MHz; 0 is plain HSI/HSE
 board_list = {
@@ -86,7 +86,7 @@ board_list = {
         'serial': uart1_pinmaps(('serial1', 'Serial1 (TX/RX=PD5/PD6)', -1),
                                 ('serial1_2', 'Serial1_2 (TX/RX=PD6/PD5)', 2),
                                 ('serial1_3', 'Serial1_3 (TX/RX=PC0/PC1)', 3)),
-        'peripherals': 'enabled (F4 only)',  # board default: F4 enabled; A4/J4 disabled
+        'labelSPIen': 'enabled (F4 only)',  # board default: F4 enabled; A4/J4 disabled
         'hsi': [48, 24, 8, 4, 1.5],
         'hse': [48, 24, 8],
     },
@@ -114,7 +114,7 @@ board_list = {
             ('serial2', 'Serial=Serial2 (V005/6/7)', '-DSERIAL_UART_INSTANCE=2 -DSERIAL_UART_PINMAP=-1'),
             ('serialMulti', 'Dual Serial1-Serial2 (V005/6/7)', '-DSERIAL_UART_ENABLE_ALL=1 -DSERIAL_UART_PINMAP=-1'),
         ],
-        'peripherals': 'enabled (F4/A4 only)',  # board default: F4/A4 enabled; D4/J4 disabled
+        'labelSPIen': 'enabled (V002 only F4/A4)',  # V002 board default: F4/A4 enabled; D4/J4 disabled
         'hsi': [48, 24, 8, 4],  # 1.5 MHz: not yet
         'hse': [48, 24, 8],
     },
@@ -272,7 +272,7 @@ def pnum(name, s):
         ]
         if 'ldscript' in p:
             lines.append(f'{menu}.build.ldscript={p["ldscript"]}')
-        if 'peripherals' in s:
+        if 'labelSPIen' in s:
             lines.append(f'{menu}.build.spi_default=' + ('-DSPI_MODULE_ENABLED' if p.get('spi') else ''))
         blocks.append('\n'.join(lines))
     return ['\n\n'.join(blocks)]
@@ -289,7 +289,7 @@ def serial(name, s):
 
 
 def peripherals(name, s):
-    if 'peripherals' not in s:
+    if 'labelSPIen' not in s:
         return []
 
     def module(peri, choices):
@@ -308,7 +308,7 @@ def peripherals(name, s):
                 on_off('ADC', '-DADC_MODULE_ENABLED'),
                 on_off('UART', '-DUART_MODULE_ENABLED'),
                 module('SPI', [('auto', 'Board default', '{build.spi_default}'),
-                               ('enable', s['peripherals'], '-DSPI_MODULE_ENABLED'),
+                               ('enable', s['labelSPIen'], '-DSPI_MODULE_ENABLED'),
                                ('disable', 'disabled', '')]),
                 module('I2C', [('enable', 'enabled (default)', '-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=1'),
                                ('disableslave', 'I2C slave disabled', '-DI2C_MODULE_ENABLED -DOPT_I2C_SLAVE=0'),
@@ -527,7 +527,6 @@ def uf2_boards(name, s):
                        f'{menu}.build.chip={p["chip"]}', f'{menu}.build.pid={p["pid"]}',
                        f'{menu}.build.uf2_board_id={p["uf2_board_id"]}'])
     return blocks
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
