@@ -22,9 +22,10 @@ Commands
     diff  <series>      show working tree vs baseline
     record <series> [file...] -m/-F
                         save what differs from tag + patches as the next patch
-    update <series> <commit> <version>
+    update <series> <commit> <version> [--map OLD=NEW]
                         move to another WCH release: new file list and tag,
-                        our patches rebased onto it (stops on a conflict)
+                        our patches rebased onto it (stops on a conflict);
+                        --map takes the files from other upstream folders
 
 The tags are only a cache of what the manifest describes: a clone without them
 (a fork, the repository a pull request goes to) builds a missing tag from WCH's
@@ -399,8 +400,17 @@ def commit_files(repo: Path, files: dict, message: str):
     git("commit", "-q", "--allow-empty", "-m", message, cwd=repo)
 
 
-def new_file_list(entry, repo: Path, commit: str):
-    """Map the files of a new upstream release onto our paths, like the old one."""
+def remap(path: str, maps) -> str:
+    """Apply the first matching OLD=NEW prefix of `maps` to an upstream path."""
+    for old, new in maps:
+        if path.startswith(old):
+            return new + path[len(old):]
+    return path
+
+
+def new_file_list(entry, repo: Path, commit: str, maps=()):
+    """Map the files of a new upstream release onto our paths, like the old one
+    (with `maps`, from other upstream folders)."""
     tree = {}
     for line in git("ls-tree", "-r", commit, cwd=repo).stdout.decode("utf-8", "replace").splitlines():
         meta, path = line.split("\t", 1)
@@ -411,7 +421,7 @@ def new_file_list(entry, repo: Path, commit: str):
     files, notes = [], []
     dir_map = {}
     for f in entry["files"]:
-        up, ours = f["from"], f["path"]
+        up, ours = remap(f["from"], maps), f["path"]
         dir_map.setdefault(up.rsplit("/", 1)[0], set()).add(ours.rsplit("/", 1)[0])
         if up in tree:
             files.append({"path": ours, "from": up})
@@ -422,7 +432,7 @@ def new_file_list(entry, repo: Path, commit: str):
             notes.append(f"renamed upstream: {up} -> {same[0]}")
         else:
             notes.append(f"gone upstream, removed: {ours}")
-    known = {f["from"] for f in files} | {f["from"] for f in entry["files"]}
+    known = {f["from"] for f in files} | {remap(f["from"], maps) for f in entry["files"]}
     for up_dir, our_dirs in sorted(dir_map.items()):
         # only folders that map 1:1 (not Startup or an example's User/ folder)
         if len(our_dirs) != 1 or up_dir.endswith("/Startup") or up_dir.endswith("/User"):
@@ -528,12 +538,16 @@ def cmd_update(args):
     git("tag", "old-release", cwd=repo)
     patches = patch_files(args.series)
     if patches:
-        r = git("am", "-q", "--whitespace=nowarn", *map(str, patches), cwd=repo, check=False)
+        r = git("am", "-q", "--keep-non-patch", "--whitespace=nowarn", *map(str, patches), cwd=repo,
+                check=False)  # --keep-non-patch: keep subjects like "[openwch PR] ..."
         if r.returncode:
             raise SystemExit(f"patches do not apply to {old_entry['tag']}:\n{r.stderr.decode()}")
     git("branch", "patched", cwd=repo)
 
-    files, notes = new_file_list(entry, up, commit)
+    maps = [tuple(m.split("=", 1)) for m in args.map]
+    if any(len(m) != 2 for m in maps):
+        raise SystemExit("--map takes OLD=NEW (upstream path prefixes)")
+    files, notes = new_file_list(entry, up, commit, maps)
     for n in notes:
         print("  " + n)
     foreign = foreign_files([f["path"] for f in files], old_paths)
@@ -592,6 +606,8 @@ def main():
     p.add_argument("version", nargs="?", help="release name for the tag, e.g. V3.2")
     p.add_argument("--resume", metavar="REPO", help="export after resolving a conflict in REPO")
     p.add_argument("--force", action="store_true", help="recreate the tag if it exists")
+    p.add_argument("--map", action="append", default=[], metavar="OLD=NEW",
+                   help="take the files under upstream folder OLD from NEW instead (repeatable; first match wins)")
     p.set_defaults(fn=cmd_update)
     args = ap.parse_args()
     if args.cmd == "update" and not args.resume and not (args.commit and args.version):

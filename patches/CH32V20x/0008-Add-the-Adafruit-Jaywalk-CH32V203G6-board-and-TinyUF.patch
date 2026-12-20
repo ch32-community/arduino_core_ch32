@@ -9,7 +9,7 @@ Co-authored-by: Limor Fried <ladyada@users.noreply.github.com>
 Core commit: 4cd3d767a168
 
 diff --git a/system/CH32V20x/SRC/Ld/Link.ld b/system/CH32V20x/SRC/Ld/Link.ld
-index a9154a8..8cb3c3a 100644
+index 68e8686..6fd997b 100644
 --- a/system/CH32V20x/SRC/Ld/Link.ld
 +++ b/system/CH32V20x/SRC/Ld/Link.ld
 @@ -17,7 +17,7 @@ MEMORY

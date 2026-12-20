@@ -274,12 +274,14 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_ETH_DISABLE: 
       GPIO_PinRemapConfig(GPIO_Remap_ETH,DISABLE);
       break;      
+#ifdef GPIO_Remap_CAN2  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_Remap_CAN2_ENABLE: 
       GPIO_PinRemapConfig(GPIO_Remap_CAN2,ENABLE);
       break;
     case AFIO_Remap_CAN2_DISABLE: 
       GPIO_PinRemapConfig(GPIO_Remap_CAN2,DISABLE);
       break;
+#endif
 
     case AFIO_Remap_ETH_RMII:     
       GPIO_PinRemapConfig(GPIO_Remap_MII_RMII_SEL,ENABLE);  //0 is MII,1 is RMII
@@ -314,22 +316,28 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       GPIO_PinRemapConfig(GPIO_Remap_ADC2_ETRGREG,DISABLE);
       break;
 
+#ifdef GPIO_Remap_SWJ_NoJTRST  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_Remap_SWJ_NONJTRST: 
       GPIO_PinRemapConfig(GPIO_Remap_SWJ_NoJTRST,ENABLE);
       break;
+#endif
+#ifdef GPIO_Remap_SWJ_JTAGDisable  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_Remap_SWJ_NOJTAG: 
       GPIO_PinRemapConfig(GPIO_Remap_SWJ_JTAGDisable,ENABLE);
       break;
+#endif
     case AFIO_Remap_SWJ_DISABLE: 
       GPIO_PinRemapConfig(GPIO_Remap_SWJ_Disable,ENABLE);
       break;
 
+#ifdef GPIO_Remap_SPI3  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_Remap_SPI3_ENABLE:
       GPIO_PinRemapConfig(GPIO_Remap_SPI3,ENABLE);
       break;
     case AFIO_Remap_SPI3_DISABLE:
       GPIO_PinRemapConfig(GPIO_Remap_SPI3,DISABLE);
       break;
+#endif
 
     case AFIO_Remap_TIM2ITR1_TO_ETH:
       GPIO_PinRemapConfig(GPIO_Remap_TIM2ITR1_PTP_SOF,DISABLE);   //0 is to pps of eth, 1 is to sof of USB, (only for Connectivity line devices)
@@ -344,13 +352,16 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       GPIO_PinRemapConfig(GPIO_Remap_PTP_PPS,DISABLE);          //(only for Connectivity line devices)
       break;
 
+#ifdef GPIO_Remap_TIM8  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_Remap_TIM8_ENABLE:
       GPIO_PinRemapConfig(GPIO_Remap_TIM8,ENABLE);
       break;
     case AFIO_Remap_TIM8_DISABLE:
       GPIO_PinRemapConfig(GPIO_Remap_TIM8,DISABLE);  
       break;
+#endif
 
+#ifdef GPIO_FullRemap_TIM9  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_TIM9_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_TIM9,ENABLE);  
       break;
@@ -360,7 +371,9 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_TIM9_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_TIM9,DISABLE);      
       break;
+#endif
 
+#ifdef GPIO_FullRemap_TIM10  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_TIM10_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_TIM10,ENABLE);
       break;
@@ -370,6 +383,7 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_TIM10_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_TIM10,DISABLE);
       break;
+#endif
 
     case AFIO_Remap_FSMCNADV_ENABLE:
       GPIO_PinRemapConfig(GPIO_Remap_FSMC_NADV,ENABLE); 
@@ -388,6 +402,7 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       GPIO_PinRemapConfig(GPIO_FullRemap_USART4,DISABLE);
       break;  
 
+#ifdef GPIO_FullRemap_USART5  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_USART5_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART5,ENABLE);
       break;
@@ -397,7 +412,9 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_USART5_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART5,DISABLE);
       break;
+#endif
 
+#ifdef GPIO_FullRemap_USART6  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_USART6_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART6,ENABLE);
       break;
@@ -407,7 +424,9 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_USART6_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART6,DISABLE);
       break;
+#endif
 
+#ifdef GPIO_FullRemap_USART7  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_USART7_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART7,ENABLE);
       break;
@@ -417,7 +436,9 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_USART7_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART7,DISABLE);
       break;
+#endif
 
+#ifdef GPIO_FullRemap_USART8  /* removed in WCH SDK V2.5, not on the CH32V20x */
     case AFIO_FullRemap_USART8_ENABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART8,ENABLE);
       break;
@@ -427,6 +448,7 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
     case AFIO_Remap_USART8_DISABLE:
       GPIO_PinRemapConfig(GPIO_FullRemap_USART8,DISABLE);
       break;
+#endif
 
     case AFIO_Remap_USART1_HighBit_ENABLE:
       GPIO_PinRemapConfig(GPIO_Remap_USART1_HighBit,ENABLE);
