@@ -16,6 +16,7 @@ rem Run python3 makeboards.py
 if defined PYTHON_EXE (
    rem echo Running "%PYTHON_EXE%" "%~dp0makeboards.py"
     "%PYTHON_EXE%" "%~dp0makeboards.py"
+    if errorlevel 1 exit /b 1
 ) else (
     echo Error: python3.exe not found in %BASE_DIR%
     exit /b 1
