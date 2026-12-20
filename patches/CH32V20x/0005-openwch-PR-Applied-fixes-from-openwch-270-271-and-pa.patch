@@ -43,10 +43,10 @@ Co-authored-by: Maxint R&D <mm_rd@maxint.nl>
 Core commit: abbf2a16dfe3
 
 diff --git a/system/CH32V20x/USER/ch32v20x_conf.h b/system/CH32V20x/USER/ch32v20x_conf.h
-index 05dffe6..9ac5ea7 100644
+index 5b95de0..2f9617b 100644
 --- a/system/CH32V20x/USER/ch32v20x_conf.h
 +++ b/system/CH32V20x/USER/ch32v20x_conf.h
-@@ -34,6 +34,7 @@
+@@ -36,6 +36,7 @@
  #include "ch32v20x_wwdg.h"
  #include "ch32v20x_it.h"
  #include "ch32v20x_misc.h"

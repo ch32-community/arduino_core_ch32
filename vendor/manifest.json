@@ -611,232 +611,236 @@
     },
     "CH32V20x": {
       "package": "CH32V20xEVT.ZIP",
-      "version": "2023-02-01-b79c6ac (2023-02-01)",
+      "version": "V2.5 (2026-10-19)",
       "page": "https://www.wch.cn/downloads/CH32V20xEVT_ZIP.html",
       "page_en": "https://www.wch-ic.com/downloads/CH32V20xEVT_ZIP.html",
       "source": {
         "kind": "openwch",
         "repo": "https://github.com/openwch/ch32v20x",
-        "commit": "b79c6ac80df7b75753498c0742a1f0e4502a0b44",
-        "note": "WCH's Arduino core took the CH32V20x files from the C++ example (C++/Use MRS Create C++ project-example/CH32V203C8T6++/), a release older than EVT/EXAM/SRC of the same commit; an update should map them back to EVT/EXAM/SRC."
+        "commit": "284c2574e0381b3df424a47a7ad7c22eb6fbc296",
+        "note": "Up to the 2023-02-01 baseline the files came from the C++ example (C++/Use MRS Create C++ project-example/CH32V203C8T6++/), as in WCH's Arduino core; since V2.5 from EVT/EXAM/SRC and the GPIO_Toggle example's User/ folder, like the other families."
       },
-      "tag": "wch/ch32v20x/2023-02-01-b79c6ac",
+      "tag": "wch/ch32v20x/V2.5",
       "files": [
         {
           "path": "system/CH32V20x/SRC/Core/core_riscv.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Core/core_riscv.c"
+          "from": "EVT/EXAM/SRC/Core/core_riscv.c"
         },
         {
           "path": "system/CH32V20x/SRC/Core/core_riscv.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Core/core_riscv.h"
+          "from": "EVT/EXAM/SRC/Core/core_riscv.h"
         },
         {
           "path": "system/CH32V20x/SRC/Debug/debug.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Debug/debug.c"
+          "from": "EVT/EXAM/SRC/Debug/debug.c"
         },
         {
           "path": "system/CH32V20x/SRC/Debug/debug.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Debug/debug.h"
+          "from": "EVT/EXAM/SRC/Debug/debug.h"
         },
         {
           "path": "system/CH32V20x/SRC/Ld/Link.ld",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Ld/Link.ld"
+          "from": "EVT/EXAM/SRC/Ld/Link.ld"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_adc.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_adc.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_adc.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_bkp.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_bkp.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_bkp.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_can.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_can.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_can.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_crc.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_crc.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_crc.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_dbgmcu.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_dbgmcu.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_dbgmcu.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_dma.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_dma.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_dma.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_exti.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_exti.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_exti.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_flash.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_flash.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_flash.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_gpio.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_gpio.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_gpio.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_i2c.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_i2c.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_i2c.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_iwdg.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_iwdg.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_iwdg.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_misc.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_misc.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_misc.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_opa.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_opa.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_opa.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_pwr.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_pwr.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_pwr.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_rcc.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_rcc.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_rcc.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_rtc.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_rtc.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_rtc.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_spi.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_spi.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_spi.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_tim.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_tim.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_tim.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usart.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_usart.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_usart.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_wwdg.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/inc/ch32v20x_wwdg.h"
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_wwdg.h"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_adc.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_adc.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_adc.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_bkp.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_bkp.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_bkp.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_can.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_can.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_can.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_crc.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_crc.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_crc.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_dbgmcu.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_dbgmcu.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_dbgmcu.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_dma.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_dma.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_dma.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_exti.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_exti.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_exti.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_flash.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_flash.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_flash.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_gpio.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_gpio.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_gpio.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_i2c.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_i2c.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_i2c.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_iwdg.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_iwdg.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_iwdg.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_misc.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_misc.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_misc.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_opa.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_opa.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_opa.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_pwr.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_pwr.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_pwr.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_rcc.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_rcc.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_rcc.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_rtc.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_rtc.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_rtc.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_spi.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_spi.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_spi.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_tim.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_tim.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_tim.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_usart.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_usart.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_usart.c"
         },
         {
           "path": "system/CH32V20x/SRC/Peripheral/src/ch32v20x_wwdg.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Peripheral/src/ch32v20x_wwdg.c"
+          "from": "EVT/EXAM/SRC/Peripheral/src/ch32v20x_wwdg.c"
         },
         {
           "path": "system/CH32V20x/SRC/Startup/startup_ch32v20x_D6.S",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Startup/startup_ch32v20x_D6.S"
+          "from": "EVT/EXAM/SRC/Startup/startup_ch32v20x_D6.S"
         },
         {
           "path": "system/CH32V20x/SRC/Startup/startup_ch32v20x_D8.S",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Startup/startup_ch32v20x_D8.S"
+          "from": "EVT/EXAM/SRC/Startup/startup_ch32v20x_D8.S"
         },
         {
           "path": "system/CH32V20x/SRC/Startup/startup_ch32v20x_D8W.S",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/Startup/startup_ch32v20x_D8W.S"
+          "from": "EVT/EXAM/SRC/Startup/startup_ch32v20x_D8W.S"
         },
         {
           "path": "system/CH32V20x/USER/ch32v20x_conf.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/User/ch32v20x_conf.h"
+          "from": "EVT/EXAM/GPIO/GPIO_Toggle/User/ch32v20x_conf.h"
         },
         {
           "path": "system/CH32V20x/USER/ch32v20x_it.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/User/ch32v20x_it.c"
+          "from": "EVT/EXAM/GPIO/GPIO_Toggle/User/ch32v20x_it.c"
         },
         {
           "path": "system/CH32V20x/USER/ch32v20x_it.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/User/ch32v20x_it.h"
+          "from": "EVT/EXAM/GPIO/GPIO_Toggle/User/ch32v20x_it.h"
         },
         {
           "path": "system/CH32V20x/USER/system_ch32v20x.c",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/User/system_ch32v20x.c"
+          "from": "EVT/EXAM/GPIO/GPIO_Toggle/User/system_ch32v20x.c"
         },
         {
           "path": "system/CH32V20x/USER/system_ch32v20x.h",
-          "from": "C++/Use MRS Create C++ project-example/CH32V203C8T6++/User/system_ch32v20x.h"
+          "from": "EVT/EXAM/GPIO/GPIO_Toggle/User/system_ch32v20x.h"
+        },
+        {
+          "path": "system/CH32V20x/SRC/Peripheral/inc/ch32v20x_usb.h",
+          "from": "EVT/EXAM/SRC/Peripheral/inc/ch32v20x_usb.h"
         }
       ]
     },

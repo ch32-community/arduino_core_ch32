@@ -6,10 +6,10 @@ Subject: [PATCH 02/11] V1.0.2
 Core commit: ad69366d7b4e
 
 diff --git a/system/CH32V20x/SRC/Debug/debug.c b/system/CH32V20x/SRC/Debug/debug.c
-index d399fdd..199f1f8 100644
+index 5f588f7..2998d8a 100644
 --- a/system/CH32V20x/SRC/Debug/debug.c
 +++ b/system/CH32V20x/SRC/Debug/debug.c
-@@ -149,7 +149,7 @@ void USART_Printf_Init(uint32_t baudrate)
+@@ -171,7 +171,7 @@ void SDI_Printf_Enable(void)
   */
  
  
