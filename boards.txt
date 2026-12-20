@@ -807,69 +807,6 @@ CH32V20x_EVT.menu.pnum.CH32V208WB.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V208WB.build.ch_extra_lib=-lprintf
 
-CH32V20x_EVT.menu.pnum.CH32V203G8=CH32V203G8 QSOP28
-CH32V20x_EVT.menu.pnum.CH32V203G8.node=NODE_V203G8
-CH32V20x_EVT.menu.pnum.CH32V203G8.upload.maximum_size=65536
-CH32V20x_EVT.menu.pnum.CH32V203G8.upload.maximum_data_size=20480
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.mcu=QingKe-V4B
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.board=CH32V203G8
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.series=CH32V20x
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.variant=CH32V20x/CH32V203G8
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.chip=CH32V20x_D6
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.march=rv32imacxw
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.mabi=ilp32
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.math_lib_gcc=-lm
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.IQ_math_RV32=
-CH32V20x_EVT.menu.pnum.CH32V203G8.build.ch_extra_lib=-lprintf
-
-#CH32V203F8P TSSOP20
-CH32V20x_EVT.menu.pnum.CH32V203F8P=CH32V203F8P TSSOP20
-CH32V20x_EVT.menu.pnum.CH32V203F8P.node=NODE_V203F8P
-CH32V20x_EVT.menu.pnum.CH32V203F8P.upload.maximum_size=65536
-CH32V20x_EVT.menu.pnum.CH32V203F8P.upload.maximum_data_size=20480
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.mcu=QingKe-V4B
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.board=CH32V203F8P
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.series=CH32V20x
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.variant=CH32V20x/CH32V203F8P
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.chip=CH32V203
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.march=rv32imacxw
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.mabi=ilp32
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.math_lib_gcc=-lm
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.IQ_math_RV32=
-CH32V20x_EVT.menu.pnum.CH32V203F8P.build.ch_extra_lib=-lprintf
-
-#CH32V203F8U QFN20
-CH32V20x_EVT.menu.pnum.CH32V203F8U=CH32V203F8U QFN20
-CH32V20x_EVT.menu.pnum.CH32V203F8U.node=NODE_V203F8U
-CH32V20x_EVT.menu.pnum.CH32V203F8U.upload.maximum_size=65536
-CH32V20x_EVT.menu.pnum.CH32V203F8U.upload.maximum_data_size=20480
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.mcu=QingKe-V4B
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.board=CH32V203F8U
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.series=CH32V20x
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.variant=CH32V20x/CH32V203F8U
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.chip=CH32V203
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.march=rv32imacxw
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.mabi=ilp32
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.math_lib_gcc=-lm
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.IQ_math_RV32=
-CH32V20x_EVT.menu.pnum.CH32V203F8U.build.ch_extra_lib=-lprintf
-
-#CH32V203G6 QFN28
-CH32V20x_EVT.menu.pnum.CH32V203G6=CH32V203G6 QFN28
-CH32V20x_EVT.menu.pnum.CH32V203G6.node=NODE_V203G6
-CH32V20x_EVT.menu.pnum.CH32V203G6.upload.maximum_size=32768
-CH32V20x_EVT.menu.pnum.CH32V203G6.upload.maximum_data_size=10240
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.mcu=QingKe-V4B
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.board=CH32V203G6
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.series=CH32V20x
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.variant=CH32V20x/CH32V203G6
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.chip=CH32V20x_D6
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.march=rv32imacxw
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.mabi=ilp32
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.math_lib_gcc=-lm
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.IQ_math_RV32=
-CH32V20x_EVT.menu.pnum.CH32V203G6.build.ch_extra_lib=-lprintf
-
 CH32V20x_EVT.menu.pnum.CH32V203C8=CH32V203C8 LQFP/QFN48 EVT
 CH32V20x_EVT.menu.pnum.CH32V203C8.node=NODE_V203C8
 CH32V20x_EVT.menu.pnum.CH32V203C8.upload.maximum_size=65536
@@ -899,6 +836,66 @@ CH32V20x_EVT.menu.pnum.CH32V203C6.build.mabi=ilp32
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.math_lib_gcc=-lm
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.IQ_math_RV32=
 CH32V20x_EVT.menu.pnum.CH32V203C6.build.ch_extra_lib=-lprintf
+
+CH32V20x_EVT.menu.pnum.CH32V203G8=CH32V203G8 QSOP28
+CH32V20x_EVT.menu.pnum.CH32V203G8.node=NODE_V203G8
+CH32V20x_EVT.menu.pnum.CH32V203G8.upload.maximum_size=65536
+CH32V20x_EVT.menu.pnum.CH32V203G8.upload.maximum_data_size=20480
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.mcu=QingKe-V4B
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.board=CH32V203G8
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.series=CH32V20x
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.variant=CH32V20x/CH32V203G8
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.chip=CH32V20x_D6
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.march=rv32imacxw
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.mabi=ilp32
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.math_lib_gcc=-lm
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.IQ_math_RV32=
+CH32V20x_EVT.menu.pnum.CH32V203G8.build.ch_extra_lib=-lprintf
+
+CH32V20x_EVT.menu.pnum.CH32V203G6=CH32V203G6 QFN28
+CH32V20x_EVT.menu.pnum.CH32V203G6.node=NODE_V203G6
+CH32V20x_EVT.menu.pnum.CH32V203G6.upload.maximum_size=32768
+CH32V20x_EVT.menu.pnum.CH32V203G6.upload.maximum_data_size=10240
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.mcu=QingKe-V4B
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.board=CH32V203G6
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.series=CH32V20x
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.variant=CH32V20x/CH32V203G6
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.chip=CH32V20x_D6
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.march=rv32imacxw
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.mabi=ilp32
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.math_lib_gcc=-lm
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.IQ_math_RV32=
+CH32V20x_EVT.menu.pnum.CH32V203G6.build.ch_extra_lib=-lprintf
+
+CH32V20x_EVT.menu.pnum.CH32V203F8P=CH32V203F8P TSSOP20
+CH32V20x_EVT.menu.pnum.CH32V203F8P.node=NODE_V203F8P
+CH32V20x_EVT.menu.pnum.CH32V203F8P.upload.maximum_size=65536
+CH32V20x_EVT.menu.pnum.CH32V203F8P.upload.maximum_data_size=20480
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.mcu=QingKe-V4B
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.board=CH32V203F8P
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.series=CH32V20x
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.variant=CH32V20x/CH32V203F8P
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.chip=CH32V20x_D6
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.march=rv32imacxw
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.mabi=ilp32
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.math_lib_gcc=-lm
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.IQ_math_RV32=
+CH32V20x_EVT.menu.pnum.CH32V203F8P.build.ch_extra_lib=-lprintf
+
+CH32V20x_EVT.menu.pnum.CH32V203F8U=CH32V203F8U QFN20
+CH32V20x_EVT.menu.pnum.CH32V203F8U.node=NODE_V203F8U
+CH32V20x_EVT.menu.pnum.CH32V203F8U.upload.maximum_size=65536
+CH32V20x_EVT.menu.pnum.CH32V203F8U.upload.maximum_data_size=20480
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.mcu=QingKe-V4B
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.board=CH32V203F8U
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.series=CH32V20x
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.variant=CH32V20x/CH32V203F8U
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.chip=CH32V20x_D6
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.march=rv32imacxw
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.mabi=ilp32
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.math_lib_gcc=-lm
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.IQ_math_RV32=
+CH32V20x_EVT.menu.pnum.CH32V203F8U.build.ch_extra_lib=-lprintf
 
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY=Adafruit QTPy CH32V203G6
 CH32V20x_EVT.menu.pnum.CH32V203G6_ADAFRUIT_QTPY.node=NODE_V203G6_ADAFRUIT_QTPY
