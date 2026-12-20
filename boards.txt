@@ -393,7 +393,7 @@ CH32VM00X_EVT.menu.YperiUART.disable.build.periUART=
 
 CH32VM00X_EVT.menu.YperiSPI.auto=Board default
 CH32VM00X_EVT.menu.YperiSPI.auto.build.periSPI={build.spi_default}
-CH32VM00X_EVT.menu.YperiSPI.enable=enabled (F4/A4 only)
+CH32VM00X_EVT.menu.YperiSPI.enable=enabled (V002 only F4/A4)
 CH32VM00X_EVT.menu.YperiSPI.enable.build.periSPI=-DSPI_MODULE_ENABLED
 CH32VM00X_EVT.menu.YperiSPI.disable=disabled
 CH32VM00X_EVT.menu.YperiSPI.disable.build.periSPI=
