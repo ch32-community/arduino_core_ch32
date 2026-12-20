@@ -180,7 +180,7 @@ recipe.output.save_file={build.project_name}.{build.board}.{build.preferred_out_
 
 ## Compute size recipe.advanced_size.pattern
 recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -A "{build.path}/{build.project_name}.elf"
-recipe.size.regex=^(?:\.text|\.data|\.rodata)\s+([0-9]+).*
+recipe.size.regex=^(?:\.text|\.data|\.rodata|\.highcode)\s+([0-9]+).*
 recipe.size.regex.data=^(?:\.data|\.bss|\.noinit)\s+([0-9]+).*
 
 # Uploader tool

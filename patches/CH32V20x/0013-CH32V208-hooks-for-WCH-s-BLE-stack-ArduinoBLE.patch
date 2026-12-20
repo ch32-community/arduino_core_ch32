@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Community-PIO-CH32V <noreply@github.com>
+Date: Sat, 19 Dec 2026 14:54:22 +0100
+Subject: [PATCH] CH32V208: hooks for WCH's BLE stack (ArduinoBLE)
+
+- Link.ld: a .highcode section right after the vector table, so the BLE
+  stack's time-critical code is in the zero-wait flash also when the
+  firmware is larger than that area.
+- ch32v20x_it.c: weak ecall handlers. WCH's ble_task_scheduler.o brings
+  its own, which switch back from its LLE interrupt.
+
+diff --git a/system/CH32V20x/SRC/Ld/Link.ld b/system/CH32V20x/SRC/Ld/Link.ld
+index 6fd997b..d5bdf68 100644
+--- a/system/CH32V20x/SRC/Ld/Link.ld
++++ b/system/CH32V20x/SRC/Ld/Link.ld
+@@ -52,6 +52,16 @@ SECTIONS
+ 	  . = ALIGN(64);
+   } >FLASH AT>FLASH
+ 
++	/* time-critical code (WCH's BLE library on the CH32V208): first in flash,
++	   so it is in the zero-wait area also when the code is larger than it */
++	.highcode :
++	{
++		. = ALIGN(4);
++		*(.highcode);
++		*(.highcode.*);
++		. = ALIGN(4);
++	} >FLASH AT>FLASH
++
+ 	.text :
+ 	{
+ 		. = ALIGN(4);
+diff --git a/system/CH32V20x/USER/ch32v20x_it.c b/system/CH32V20x/USER/ch32v20x_it.c
+index b888e7c..70384e1 100644
+--- a/system/CH32V20x/USER/ch32v20x_it.c
++++ b/system/CH32V20x/USER/ch32v20x_it.c
+@@ -13,8 +13,10 @@
+ 
+ void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+ void HardFault_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+-void Ecall_U_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+-void Ecall_M_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
++/* weak: on the CH32V208, WCH's BLE library (ArduinoBLE) brings its own ecall
++   handlers, which switch back from its LLE interrupt (ble_task_scheduler.S) */
++void Ecall_U_Mode_Handler(void) __attribute__((weak, interrupt("WCH-Interrupt-fast")));
++void Ecall_M_Mode_Handler(void) __attribute__((weak, interrupt("WCH-Interrupt-fast")));
+ 
+ /*********************************************************************
+  * @fn      NMI_Handler
