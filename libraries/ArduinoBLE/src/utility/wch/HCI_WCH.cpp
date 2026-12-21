@@ -103,6 +103,7 @@ static struct {
   uint16_t handle;
   bool central;  // our role
   bool encrypted;
+  bool closing;    // disconnect() was called
 } bleConnections[CONN_NUM] = {{BLE_WCH_NO_CONNECTION, false, false}, {BLE_WCH_NO_CONNECTION, false, false}};
 
 static volatile bool bleRssiPending = false;
@@ -285,6 +286,7 @@ static void bleLinkEstablished(gapEstLinkReqEvent_t *event) {
   bleConnections[index].handle = event->connectionHandle;
   bleConnections[index].central = central;
   bleConnections[index].encrypted = false;
+  bleConnections[index].closing = false;
   bleAttConnectionUp(event->connectionHandle);
 
   BLEHciEvent *queued = bleQueueAdd(EVENT_LINK_UP);
@@ -662,6 +664,7 @@ void HCIClass::poll(unsigned long timeout)
     // a scan goes on after a connection attempt
     if (bleConnect.again && !bleStackBusy()) {
       bleConnect.again = false;
+      bleScanHalt();  // it went on when the link came up
       if (GAPRole_CentralEstablishLink(FALSE, FALSE, bleConnect.addressType, bleConnect.address) != SUCCESS) {
         bleConnecting = false;
       }
@@ -872,12 +875,32 @@ int HCIClass::leSetScanEnable(uint8_t enabled, uint8_t duplicates)
   return bleScanStart() ? 0 : -1;
 }
 
+// a connection as central, or only one that is being closed
+static bool bleCentralLink(bool closing) {
+  for (int i = 0; i < CONN_NUM; i++) {
+    if (bleConnections[i].handle != BLE_WCH_NO_CONNECTION && bleConnections[i].central &&
+        (bleConnections[i].closing || !closing)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int HCIClass::leCreateConn(uint16_t interval, uint16_t window, uint8_t /*initiatorFilter*/,
                            uint8_t peerBdaddrType, uint8_t peerBdaddr[6], uint8_t /*ownBdaddrType*/,
                            uint16_t minInterval, uint16_t maxInterval, uint16_t latency,
                            uint16_t supervisionTimeout, uint16_t minCeLength, uint16_t maxCeLength)
 {
   if (!bleStackStarted() || bleStackBusy() || bleConnecting) {
+    return -1;
+  }
+  // the stack is set up for one connection as central: it would accept another attempt,
+  // but never start or end it. One that is being closed is waited for.
+  uint32_t start = millis();
+  while (bleCentralLink(true) && millis() - start < 1000) {
+    bleStackProcess();
+  }
+  if (bleCentralLink(false)) {
     return -1;
   }
   // the link layer doesn't scan and initiate at once
@@ -921,7 +944,7 @@ int HCIClass::leCancelConn()
   bleConnect.retries = 0;
   uint16_t handle = BLE_WCH_NO_CONNECTION;
   if (bleQueueTakeLinkUp(&handle)) {
-    GAPRole_TerminateLink(handle);  // connected, but not reported yet
+    disconnect(handle);  // connected, but not reported yet
   }
   if (!bleConnecting) {
     return 0;
@@ -1055,10 +1078,12 @@ int HCIClass::sendAclPkt(uint16_t /*handle*/, uint8_t /*cid*/, uint8_t /*plen*/,
 
 int HCIClass::disconnect(uint16_t handle)
 {
-  if (bleConnectionIndex(handle) < 0 || handle == BLE_WCH_NO_CONNECTION) {
+  int index = bleConnectionIndex(handle);
+  if (index < 0 || handle == BLE_WCH_NO_CONNECTION || GAPRole_TerminateLink(handle) != SUCCESS) {
     return -1;
   }
-  return GAPRole_TerminateLink(handle) == SUCCESS ? 0 : -1;
+  bleConnections[index].closing = true;
+  return 0;
 }
 
 void HCIClass::debug(Stream& stream)
