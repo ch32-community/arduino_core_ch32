@@ -1,0 +1,12 @@
+{
+  "name": "ArduinoBLE",
+  "version": "2.1.1",
+  "description": "Arduino's ArduinoBLE 2.1.1 on the CH32V208, with its host layer on WCH's BLE stack (libwchble V1.4)",
+  "keywords": "ble, bluetooth, ch32v208",
+  "frameworks": "arduino",
+  "platforms": "ch32v",
+  "build": {
+    "flags": ["-Lsrc/QingKe-V4C", "-lwchble"],
+    "libArchive": false
+  }
+}

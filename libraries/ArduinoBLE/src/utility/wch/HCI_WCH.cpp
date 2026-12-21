@@ -1,0 +1,816 @@
+/*
+  ArduinoBLE on WCH's BLE stack: HCIClass
+
+  ArduinoBLE's HCIClass sends HCI commands to a Bluetooth controller and
+  dispatches its events. WCH's stack has no HCI: this HCIClass does the same
+  with the stack's GAPRole peripheral and central roles.
+
+  - advertising and scanning (GAP.cpp's HCI commands): GAPRole parameters,
+    GAPRole_CentralStartDiscovery()
+  - connections: GAPRole_CentralEstablishLink(), GAPRole_TerminateLink(); the
+    roles' link events become ATT.addConnection()/removeConnection() and
+    L2CAPSignaling.addConnection()/removeConnection(), like HCI's LE Connection
+    Complete and Disconnection Complete events
+  - poll(): runs the stack, then dispatches what its callbacks queued
+    (advertising reports to GAP, connections), so that the sketch's handlers
+    run outside the stack, as with ArduinoBLE's HCI
+*/
+
+#include "utility/wch/BLEChipWch.h"
+
+#if defined(ARDUINOBLE_WCH)
+
+#include "utility/wch/BLEStackWch.h"
+
+#include "utility/ATT.h"
+#include "utility/GAP.h"
+#include "utility/HCI.h"
+#include "utility/L2CAPSignaling.h"
+
+// HCI's role in the LE Connection Complete event, as ATTClass expects it
+#define HCI_ROLE_CENTRAL    0x00
+#define HCI_ROLE_PERIPHERAL 0x01
+
+// connections at a time: one in each role (BLEStackWch.cpp)
+#define CONN_NUM 2
+// what the stack's callbacks hand to poll()
+#define QUEUE_NUM 8
+#define ADV_DATA_MAX 31
+
+/* state */
+
+static bool blePeripheralStarted = false;
+static bool bleCentralStarted = false;
+
+static bool bleScanWanted = false;
+static bool bleScanRunning = false;
+static bool bleScanActive = true;
+static bool bleScanFilterDuplicates = true;
+static uint16_t bleScanInterval = 16;
+static uint16_t bleScanWindow = 16;
+
+static bool bleConnecting = false;
+
+static struct {
+  uint16_t handle;
+  bool central;  // our role
+  bool encrypted;
+} bleConnections[CONN_NUM] = {{BLE_WCH_NO_CONNECTION, false, false}, {BLE_WCH_NO_CONNECTION, false, false}};
+
+static volatile bool bleRssiPending = false;
+static uint16_t bleRssiHandle = BLE_WCH_NO_CONNECTION;
+static int8_t bleRssi = 127;
+
+enum { EVENT_ADVERTISING_REPORT, EVENT_LINK_UP, EVENT_LINK_DOWN };
+
+struct BLEHciEvent {
+  uint8_t kind;
+  uint8_t type;  // report: the advertisement type; link up: HCI's role
+  uint8_t addressType;
+  uint8_t address[B_ADDR_LEN];
+  int8_t rssi;
+  uint8_t length;
+  uint8_t clockAccuracy;
+  uint16_t handle;
+  uint16_t interval;
+  uint16_t latency;
+  uint16_t supervisionTimeout;  // link down: the reason
+  uint8_t data[ADV_DATA_MAX];
+};
+
+static BLEHciEvent bleQueue[QUEUE_NUM];
+static uint8_t bleQueueHead = 0;
+static uint8_t bleQueueCount = 0;
+
+static BLEHciEvent *bleQueueAdd(uint8_t kind) {
+  // advertising reports keep room for the connection events
+  if (bleQueueCount >= QUEUE_NUM || (kind == EVENT_ADVERTISING_REPORT && bleQueueCount >= QUEUE_NUM - 2)) {
+    return NULL;
+  }
+  BLEHciEvent *event = &bleQueue[(bleQueueHead + bleQueueCount) % QUEUE_NUM];
+  bleQueueCount++;
+  memset(event, 0, sizeof(*event));
+  event->kind = kind;
+  return event;
+}
+
+/* connections */
+
+static int bleConnectionIndex(uint16_t handle) {
+  for (int i = 0; i < CONN_NUM; i++) {
+    if (bleConnections[i].handle == handle) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// Advertising stops asynchronously: an enable while the stack is still ending
+// the last advertising is lost (the role stays in GAPROLE_WAITING). A disable
+// waits for the stop, unless it comes from within the stack's task loop.
+static bool bleSetAdvertising(bool enable) {
+  uint8_t value = enable ? TRUE : FALSE;
+  if (GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(value), &value) != SUCCESS) {
+    return false;
+  }
+  if (!enable && !bleStackBusy()) {
+    uint32_t start = millis();
+    uint8_t state = GAPROLE_ADVERTISING;
+    while (GAPRole_GetParameter(GAPROLE_STATE, &state) == SUCCESS && state == GAPROLE_ADVERTISING &&
+           millis() - start < 200) {
+      bleStackProcess();
+    }
+  }
+  return true;
+}
+
+static bool bleScanStart(void) {
+  if (bleScanRunning) {
+    return true;
+  }
+  GAP_SetParamValue(TGAP_DISC_SCAN, 0);  // no timeout
+  GAP_SetParamValue(TGAP_DISC_SCAN_INT, bleScanInterval);
+  GAP_SetParamValue(TGAP_DISC_SCAN_WIND, bleScanWindow);
+  GAP_SetParamValue(TGAP_FILTER_ADV_REPORTS, bleScanFilterDuplicates ? TRUE : FALSE);
+  if (GAPRole_CentralStartDiscovery(DEVDISC_MODE_ALL, bleScanActive ? TRUE : FALSE, FALSE) != SUCCESS) {
+    return false;
+  }
+  bleScanRunning = true;
+  return true;
+}
+
+static void bleScanHalt(void) {
+  if (!bleScanRunning) {
+    return;
+  }
+  GAPRole_CentralCancelDiscovery();
+  // the discovery ends with GAP_DEVICE_DISCOVERY_EVENT
+  uint32_t start = millis();
+  while (bleScanRunning && !bleStackBusy() && millis() - start < 500) {
+    bleStackProcess();
+  }
+  bleScanRunning = false;
+}
+
+static void bleLinkEstablished(gapEstLinkReqEvent_t *event) {
+  bool central = event->connRole == GAP_PROFILE_CENTRAL;
+  if (central || event->hdr.status != SUCCESS) {
+    bleConnecting = false;  // the end of leCreateConn()'s attempt
+  }
+  if (event->hdr.status != SUCCESS || bleConnectionIndex(event->connectionHandle) >= 0) {
+    return;  // a cancelled connection attempt, or the other role's callback
+  }
+  int index = bleConnectionIndex(BLE_WCH_NO_CONNECTION);
+  if (index < 0) {
+    GAPRole_TerminateLink(event->connectionHandle);
+    return;
+  }
+  if (!central) {
+    // with room for two peripheral connections the stack would go on
+    // advertising: a controller stops when a central connects
+    bleSetAdvertising(false);
+  }
+  bleConnections[index].handle = event->connectionHandle;
+  bleConnections[index].central = central;
+  bleConnections[index].encrypted = false;
+  bleAttConnectionUp(event->connectionHandle);
+
+  BLEHciEvent *queued = bleQueueAdd(EVENT_LINK_UP);
+  if (queued == NULL) {
+    GAPRole_TerminateLink(event->connectionHandle);
+    return;
+  }
+  queued->type = central ? HCI_ROLE_CENTRAL : HCI_ROLE_PERIPHERAL;
+  queued->handle = event->connectionHandle;
+  queued->addressType = event->devAddrType;
+  memcpy(queued->address, event->devAddr, B_ADDR_LEN);
+  queued->interval = event->connInterval;
+  queued->latency = event->connLatency;
+  queued->supervisionTimeout = event->connTimeout;
+  queued->clockAccuracy = event->clockAccuracy;
+}
+
+static void bleLinkTerminated(gapTerminateLinkEvent_t *event) {
+  int index = bleConnectionIndex(event->connectionHandle);
+  if (index < 0) {
+    return;  // the other role's callback
+  }
+  bleConnections[index].handle = BLE_WCH_NO_CONNECTION;
+  bleConnections[index].encrypted = false;
+  bleAttConnectionDown(event->connectionHandle);
+
+  BLEHciEvent *queued = bleQueueAdd(EVENT_LINK_DOWN);
+  if (queued != NULL) {
+    queued->handle = event->connectionHandle;
+    queued->supervisionTimeout = event->reason;
+  }
+}
+
+static void bleAdvertisingReport(gapDeviceInfoEvent_t *info) {
+  if (!bleScanWanted) {
+    return;
+  }
+  BLEHciEvent *queued = bleQueueAdd(EVENT_ADVERTISING_REPORT);
+  if (queued == NULL) {
+    return;  // dropped, like a controller with full buffers
+  }
+  // the report types of WCH's GAP (GAP_ADRPT_*) are HCI's
+  queued->type = info->eventType;
+  queued->addressType = info->addrType;
+  memcpy(queued->address, info->addr, B_ADDR_LEN);
+  queued->rssi = info->rssi;
+  queued->length = info->dataLen > ADV_DATA_MAX ? ADV_DATA_MAX : info->dataLen;
+  memcpy(queued->data, info->pEvtData, queued->length);
+}
+
+/* the roles' callbacks */
+
+static void blePeripheralStateChange(gapRole_States_t newState, gapRoleEvent_t *pEvent) {
+  switch (newState & GAPROLE_STATE_ADV_MASK) {
+    case GAPROLE_STARTED:
+      blePeripheralStarted = true;
+      break;
+    case GAPROLE_ADVERTISING:
+    case GAPROLE_WAITING:
+      if (pEvent->gap.opcode == GAP_LINK_TERMINATED_EVENT) {
+        bleLinkTerminated(&pEvent->linkTerminate);
+      }
+      break;
+    case GAPROLE_CONNECTED:
+    case GAPROLE_CONNECTED_ADV:
+      if (pEvent->gap.opcode == GAP_LINK_ESTABLISHED_EVENT) {
+        bleLinkEstablished(&pEvent->linkCmpl);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+static void bleRssiRead(uint16_t connHandle, int8_t rssi) {
+  if (connHandle == bleRssiHandle) {
+    bleRssi = rssi;
+    bleRssiPending = false;
+  }
+}
+
+static void blePeripheralParamUpdate(uint16_t connHandle, uint16_t connInterval, uint16_t connSlaveLatency,
+                                     uint16_t connTimeout) {
+  (void)connHandle;
+  (void)connInterval;
+  (void)connSlaveLatency;
+  (void)connTimeout;
+}
+
+static gapRolesCBs_t blePeripheralCallbacks = {
+  blePeripheralStateChange,
+  bleRssiRead,
+  blePeripheralParamUpdate,
+};
+
+static void bleCentralEvent(gapRoleEvent_t *event) {
+  switch (event->gap.opcode) {
+    case GAP_DEVICE_INIT_DONE_EVENT:
+      bleCentralStarted = true;
+      break;
+    case GAP_DEVICE_INFO_EVENT:
+      bleAdvertisingReport(&event->deviceInfo);
+      break;
+    case GAP_DEVICE_DISCOVERY_EVENT:
+      bleScanRunning = false;
+      // the discovery ended by itself: go on scanning, unless a connection is made
+      if (bleScanWanted && !bleConnecting) {
+        bleScanStart();
+      }
+      break;
+    case GAP_LINK_ESTABLISHED_EVENT:
+      bleLinkEstablished(&event->linkCmpl);
+      break;
+    case GAP_LINK_TERMINATED_EVENT:
+      bleLinkTerminated(&event->linkTerminate);
+      break;
+    default:
+      break;
+  }
+}
+
+static gapCentralRoleCB_t bleCentralCallbacks = {
+  bleRssiRead,
+  bleCentralEvent,
+  NULL,
+};
+
+void bleHciStartDevice(void) {
+  // as an HCI controller: no advertising before the sketch asks (the role's
+  // default is to advertise right away)
+  uint8_t advertise = FALSE;
+  GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(advertise), &advertise);
+  GAPRole_PeripheralStartDevice(bleStackTaskId(), bleStackBondCallbacks(), &blePeripheralCallbacks);
+  GAPRole_CentralStartDevice(bleStackTaskId(), bleStackBondCallbacks(), &bleCentralCallbacks);
+}
+
+// between BLE.begin() and BLE.end()
+static bool bleHciBegun = false;
+
+bool bleHciBegunState(void) {
+  return bleHciBegun;
+}
+
+int bleHciConnections(uint16_t handles[], int max) {
+  int n = 0;
+  for (int i = 0; i < CONN_NUM && n < max; i++) {
+    if (bleConnections[i].handle != BLE_WCH_NO_CONNECTION) {
+      handles[n++] = bleConnections[i].handle;
+    }
+  }
+  return n;
+}
+
+bool bleHciRolesStarted(void) {
+  return blePeripheralStarted && bleCentralStarted;
+}
+
+/* HCIClass */
+
+HCIClass::HCIClass() :
+  _debug(NULL),
+  _recvIndex(0),
+  _pendingPkt(0),
+  _l2CapPduBufferSize(0)
+{
+}
+
+HCIClass::~HCIClass()
+{
+}
+
+int HCIClass::begin()
+{
+  if (!bleStackBegin()) {
+    return 0;
+  }
+  bleQueueHead = 0;
+  bleQueueCount = 0;
+  // GATT.begin() follows: a new attribute list
+  bleAttClear();
+  bleHciBegun = true;
+  return 1;
+}
+
+void HCIClass::end()
+{
+  // the stack can't be stopped: what ArduinoBLE set up ends
+  bleHciBegun = false;
+  bleScanWanted = false;
+  if (bleStackStarted()) {
+    bleSetAdvertising(false);
+    bleScanHalt();
+    for (int i = 0; i < CONN_NUM; i++) {
+      if (bleConnections[i].handle != BLE_WCH_NO_CONNECTION) {
+        GAPRole_TerminateLink(bleConnections[i].handle);
+      }
+    }
+    // GATT.end() deleted the attributes: remove them from the stack too
+    bleAttClear();
+  }
+}
+
+void HCIClass::poll()
+{
+  poll(0);
+}
+
+void HCIClass::poll(unsigned long timeout)
+{
+  uint32_t start = millis();
+  do {
+    // TMOS_SystemProcess() runs one task event per call: a few turns
+    for (int i = 0; i < 8; i++) {
+      bleStackProcess();
+    }
+    if (bleStackStarted() && !bleStackBusy()) {
+      bleAttSync();
+    }
+    // ArduinoBLE's calls wait in poll() (connect(), discoverAttributes(), reads):
+    // the core's background work, such as TinyUSB's Serial, runs in yield()
+    if (!bleStackBusy()) {
+      yield();
+      bleStackPairingPoll();
+    }
+
+    // encryption changes, like HCI's Encryption Change event
+    for (int i = 0; i < CONN_NUM; i++) {
+      uint16_t handle = bleConnections[i].handle;
+      if (handle == BLE_WCH_NO_CONNECTION) {
+        continue;
+      }
+      bool encrypted = linkDB_State(handle, LINK_ENCRYPTED) != 0;
+      if (encrypted != bleConnections[i].encrypted) {
+        bleConnections[i].encrypted = encrypted;
+        ATT.setPeerEncryption(handle, encrypted ? PEER_ENCRYPTION::ENCRYPTED_AES : PEER_ENCRYPTION::NO_ENCRYPTION);
+      }
+    }
+
+    while (bleQueueCount > 0) {
+      // copied out first: a handler may poll again
+      BLEHciEvent event = bleQueue[bleQueueHead];
+      bleQueueHead = (bleQueueHead + 1) % QUEUE_NUM;
+      bleQueueCount--;
+
+      switch (event.kind) {
+        case EVENT_ADVERTISING_REPORT:
+          GAP.handleLeAdvertisingReport(event.type, event.addressType, event.address, event.length, event.data,
+                                        event.rssi);
+          break;
+        case EVENT_LINK_UP:
+          ATT.addConnection(event.handle, event.type, event.addressType, event.address, event.interval,
+                            event.latency, event.supervisionTimeout, event.clockAccuracy);
+          L2CAPSignaling.addConnection(event.handle, event.type, event.addressType, event.address,
+                                       event.interval, event.latency, event.supervisionTimeout,
+                                       event.clockAccuracy);
+          break;
+        case EVENT_LINK_DOWN:
+          ATT.removeConnection(event.handle, event.supervisionTimeout);
+          L2CAPSignaling.removeConnection(event.handle, event.supervisionTimeout);
+          if (GAP.advertising()) {
+            leSetAdvertiseEnable(0x01);
+          }
+          break;
+      }
+    }
+  } while (timeout && millis() - start < timeout);
+}
+
+int HCIClass::reset()
+{
+  return 0;
+}
+
+int HCIClass::readLocalVersion(uint8_t& hciVer, uint16_t& hciRev, uint8_t& lmpVer, uint16_t& manufacturer,
+                               uint16_t& lmpSubVer)
+{
+  // Bluetooth 5.3 (WCH's link layer), WCH's company identifier
+  hciVer = 0x0c;
+  hciRev = 0;
+  lmpVer = 0x0c;
+  manufacturer = 0x07d7;
+  lmpSubVer = 0;
+  return 0;
+}
+
+int HCIClass::readBdAddr(uint8_t addr[6])
+{
+  if (bleStackStarted()) {
+    if (GAPRole_GetParameter(GAPROLE_BD_ADDR, addr) == SUCCESS) {
+      memcpy(localAddr, addr, 6);
+      return 0;
+    }
+  }
+  // before BLE.begin(): the address the stack will use
+  bleChipMacAddress(addr);
+  return 0;
+}
+
+int HCIClass::readBdAddr()
+{
+  uint8_t addr[6];
+  return readBdAddr(addr);
+}
+
+int HCIClass::readRssi(uint16_t handle)
+{
+  if (bleConnectionIndex(handle) < 0 || handle == BLE_WCH_NO_CONNECTION) {
+    return 127;
+  }
+  // inside the stack's callbacks there's no waiting: the last value
+  if (bleStackBusy()) {
+    return handle == bleRssiHandle ? bleRssi : 127;
+  }
+  bleRssiHandle = handle;
+  bleRssi = 127;
+  if (GAPRole_ReadRssiCmd(handle) != SUCCESS) {
+    return 127;
+  }
+  bleRssiPending = true;
+  uint32_t start = millis();
+  while (bleRssiPending && bleConnectionIndex(handle) >= 0 && millis() - start < 100) {
+    bleStackProcess();
+  }
+  return bleRssi;
+}
+
+int HCIClass::setEventMask(uint64_t /*eventMask*/)
+{
+  return 0;
+}
+
+int HCIClass::setLeEventMask(uint64_t /*leEventMask*/)
+{
+  return 0;
+}
+
+int HCIClass::readLeBufferSize(uint16_t& pktLen, uint8_t& maxPkt)
+{
+  pktLen = bleStackMaxMtu() + 4;  // the link layer's data length
+  maxPkt = 1;
+  _maxPkt = maxPkt;
+  ATT.setMaxMtu(bleStackMaxMtu());
+  return 0;
+}
+
+int HCIClass::leSetRandomAddress(uint8_t /*addr*/[6])
+{
+  return -1;  // the stack uses the chip's public address
+}
+
+int HCIClass::leSetAdvertisingParameters(uint16_t minInterval, uint16_t maxInterval, uint8_t advType,
+                                         uint8_t /*ownBdaddrType*/, uint8_t /*directBdaddrType*/,
+                                         uint8_t /*directBdaddr*/[6], uint8_t chanMap, uint8_t filter)
+{
+  if (!bleStackStarted()) {
+    return -1;
+  }
+  // the advertisement types of WCH's GAP (GAP_ADTYPE_*) are HCI's
+  if (GAPRole_SetParameter(GAPROLE_ADV_EVENT_TYPE, sizeof(advType), &advType) != SUCCESS) {
+    return -1;
+  }
+  GAPRole_SetParameter(GAPROLE_ADV_CHANNEL_MAP, sizeof(chanMap), &chanMap);
+  GAPRole_SetParameter(GAPROLE_ADV_FILTER_POLICY, sizeof(filter), &filter);
+  GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, minInterval);
+  GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, maxInterval);
+  return 0;
+}
+
+int HCIClass::leSetAdvertisingData(uint8_t length, uint8_t data[])
+{
+  if (!bleStackStarted()) {
+    return -1;
+  }
+  return GAPRole_SetParameter(GAPROLE_ADVERT_DATA, length, data) == SUCCESS ? 0 : -1;
+}
+
+int HCIClass::leSetScanResponseData(uint8_t length, uint8_t data[])
+{
+  if (!bleStackStarted()) {
+    return -1;
+  }
+  return GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, length, data) == SUCCESS ? 0 : -1;
+}
+
+int HCIClass::leSetAdvertiseEnable(uint8_t enable)
+{
+  if (!bleStackStarted()) {
+    return -1;
+  }
+  if (enable) {
+    // the sketch's services must be in the stack before a central connects
+    if (!bleStackBusy() && !bleAttSync()) {
+      return -1;
+    }
+    // a peripheral connection: a controller doesn't advertise connectable then
+    for (int i = 0; i < CONN_NUM; i++) {
+      if (bleConnections[i].handle != BLE_WCH_NO_CONNECTION && !bleConnections[i].central) {
+        return 0;  // HCI.poll() enables it again after the disconnection
+      }
+    }
+  }
+  return bleSetAdvertising(enable) ? 0 : -1;
+}
+
+int HCIClass::leSetScanParameters(uint8_t type, uint16_t interval, uint16_t window, uint8_t /*ownBdaddrType*/,
+                                  uint8_t /*filter*/)
+{
+  bleScanActive = type != 0;
+  bleScanInterval = interval;
+  bleScanWindow = window;
+  return 0;
+}
+
+int HCIClass::leSetScanEnable(uint8_t enabled, uint8_t duplicates)
+{
+  if (!bleStackStarted()) {
+    return -1;
+  }
+  if (!enabled) {
+    bleScanWanted = false;
+    bleScanHalt();
+    return 0;
+  }
+  bleScanFilterDuplicates = duplicates != 0;
+  bleScanWanted = true;
+  if (bleConnecting) {
+    return 0;  // after the connection attempt
+  }
+  return bleScanStart() ? 0 : -1;
+}
+
+int HCIClass::leCreateConn(uint16_t interval, uint16_t window, uint8_t /*initiatorFilter*/,
+                           uint8_t peerBdaddrType, uint8_t peerBdaddr[6], uint8_t /*ownBdaddrType*/,
+                           uint16_t minInterval, uint16_t maxInterval, uint16_t latency,
+                           uint16_t supervisionTimeout, uint16_t minCeLength, uint16_t maxCeLength)
+{
+  if (!bleStackStarted() || bleStackBusy() || bleConnecting) {
+    return -1;
+  }
+  // the link layer doesn't scan and initiate at once
+  bleScanHalt();
+
+  GAP_SetParamValue(TGAP_CONN_EST_SCAN_INT, interval);
+  GAP_SetParamValue(TGAP_CONN_EST_SCAN_WIND, window);
+  GAP_SetParamValue(TGAP_CONN_EST_INT_MIN, minInterval);
+  GAP_SetParamValue(TGAP_CONN_EST_INT_MAX, maxInterval);
+  GAP_SetParamValue(TGAP_CONN_EST_LATENCY, latency);
+  GAP_SetParamValue(TGAP_CONN_EST_SUPERV_TIMEOUT, supervisionTimeout);
+  GAP_SetParamValue(TGAP_CONN_EST_MIN_CE_LEN, minCeLength);
+  GAP_SetParamValue(TGAP_CONN_EST_MAX_CE_LEN, maxCeLength);
+
+  bleConnecting = true;
+  if (GAPRole_CentralEstablishLink(FALSE, FALSE, peerBdaddrType, peerBdaddr) != SUCCESS) {
+    bleConnecting = false;
+    if (bleScanWanted) {
+      bleScanStart();
+    }
+    return -1;
+  }
+  return 0;
+}
+
+int HCIClass::leConnUpdate(uint16_t handle, uint16_t minInterval, uint16_t maxInterval, uint16_t latency,
+                           uint16_t supervisionTimeout)
+{
+  if (bleConnectionIndex(handle) < 0 || handle == BLE_WCH_NO_CONNECTION) {
+    return -1;
+  }
+  return GAPRole_UpdateLink(handle, minInterval, maxInterval, latency, supervisionTimeout) == SUCCESS ? 0 : -1;
+}
+
+int HCIClass::leCancelConn()
+{
+  if (!bleConnecting) {
+    return 0;
+  }
+  GAPRole_TerminateLink(GAP_CONNHANDLE_INIT);
+  // the attempt ends with GAP_LINK_ESTABLISHED_EVENT (bleConnecting = false)
+  uint32_t start = millis();
+  while (bleConnecting && !bleStackBusy() && millis() - start < 500) {
+    bleStackProcess();
+  }
+  bleConnecting = false;
+  if (bleScanWanted) {
+    bleScanStart();
+  }
+  return 0;
+}
+
+int HCIClass::leEncrypt(uint8_t* key, uint8_t* plaintext, uint8_t* /*status*/, uint8_t* ciphertext)
+{
+  // the byte order of ArduinoBLE's leEncrypt(): reversed, like HCI's
+  uint8_t k[16], p[16], c[16];
+  for (int i = 0; i < 16; i++) {
+    k[15 - i] = key[i];
+    p[15 - i] = plaintext[i];
+  }
+  if (LL_Encrypt(k, p, c) != SUCCESS) {
+    return -1;
+  }
+  for (int i = 0; i < 16; i++) {
+    ciphertext[15 - i] = c[i];
+  }
+  return 1;
+}
+
+int HCIClass::leRand(uint8_t rand[])
+{
+  bleRandomBytes(rand, 8);
+  return 0;
+}
+
+AuthReq HCIClass::localAuthreq()
+{
+  return LOCAL_AUTHREQ;
+}
+
+uint8_t HCIClass::localIOCap()
+{
+  if (_displayCode != 0) {
+    if (_binaryConfirmPairing != 0) {
+      return IOCAP_DISPLAY_YES_NO;
+    }
+    return IOCAP_DISPLAY_ONLY;
+  }
+  return IOCAP_NO_INPUT_NO_OUTPUT;
+}
+
+// Address resolution and the keys of bonds: WCH's bond manager (in the flash)
+
+void HCIClass::saveNewAddress(uint8_t /*addressType*/, uint8_t* /*address*/, uint8_t* /*peerIrk*/,
+                              uint8_t* /*remoteIrk*/)
+{
+}
+
+void HCIClass::leAddResolvingAddress(uint8_t /*addressType*/, uint8_t* /*address*/, uint8_t* /*peerIrk*/,
+                                     uint8_t* /*remoteIrk*/)
+{
+}
+
+int HCIClass::leStopResolvingAddresses()
+{
+  return 0;
+}
+
+int HCIClass::leStartResolvingAddresses()
+{
+  return 0;
+}
+
+int HCIClass::leReadPeerResolvableAddress(uint8_t /*peerAddressType*/, uint8_t* /*peerIdentityAddress*/,
+                                          uint8_t* /*peerResolvableAddress*/)
+{
+  return -1;
+}
+
+void HCIClass::readStoredLKs()
+{
+}
+
+int HCIClass::readStoredLK(uint8_t /*BD_ADDR*/[], uint8_t /*read_all*/)
+{
+  return 0;
+}
+
+void HCIClass::writeLK(uint8_t /*peerAddress*/[], uint8_t /*LK*/[])
+{
+}
+
+int HCIClass::tryResolveAddress(uint8_t* /*BDAddr*/, uint8_t* /*address*/)
+{
+  return 0;
+}
+
+int HCIClass::getLTK(uint8_t* /*address*/, uint8_t* /*LTK*/)
+{
+  return 0;
+}
+
+int HCIClass::storeLTK(uint8_t* /*address*/, uint8_t* /*LTK*/)
+{
+  return 0;
+}
+
+int HCIClass::storeIRK(uint8_t* /*address*/, uint8_t* /*IRK*/)
+{
+  return 0;
+}
+
+// The stack builds the ATT and L2CAP packets itself: ATT_WCH.cpp
+
+int HCIClass::sendAclPkt(uint16_t /*handle*/, uint8_t /*cid*/, uint8_t /*plen*/, void* /*data*/)
+{
+  return -1;
+}
+
+int HCIClass::disconnect(uint16_t handle)
+{
+  if (bleConnectionIndex(handle) < 0 || handle == BLE_WCH_NO_CONNECTION) {
+    return -1;
+  }
+  return GAPRole_TerminateLink(handle) == SUCCESS ? 0 : -1;
+}
+
+void HCIClass::debug(Stream& stream)
+{
+  _debug = &stream;
+}
+
+void HCIClass::noDebug()
+{
+  _debug = NULL;
+}
+
+int HCIClass::sendCommand(uint16_t /*opcode*/, uint8_t /*plen*/, void* /*parameters*/)
+{
+  return -1;  // no HCI
+}
+
+void HCIClass::handleAclDataPkt(uint8_t /*plen*/, uint8_t /*pdata*/[])
+{
+}
+
+void HCIClass::handleNumCompPkts(uint16_t /*handle*/, uint16_t /*numPkts*/)
+{
+}
+
+void HCIClass::handleEventPkt(uint8_t /*plen*/, uint8_t /*pdata*/[])
+{
+}
+
+void HCIClass::dumpPkt(const char* /*prefix*/, uint8_t /*plen*/, uint8_t /*pdata*/[])
+{
+}
+
+#if !defined(FAKE_HCI)
+HCIClass HCIObj;
+HCIClass& HCI = HCIObj;
+#endif
+
+#endif  // ARDUINOBLE_WCH
