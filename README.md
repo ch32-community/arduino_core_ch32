@@ -140,7 +140,7 @@ If uploads fail, make sure your WCH-LinkE firmware matches the latest version sh
 After installing the board package for the first time, run the setup script once so the udev rules and libraries get installed:
 
 ```bash
-cd ~/.arduino15/packages/WCH/tools/beforeinstall/1.0.0
+cd ~/.arduino15/packages/ch32-community/tools/beforeinstall/1.0.0
 ./start.sh
 ```
 
