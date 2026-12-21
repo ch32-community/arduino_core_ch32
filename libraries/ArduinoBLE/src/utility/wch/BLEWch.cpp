@@ -43,6 +43,12 @@ bool BLEWchClass::deleteAllBonds() {
   return bleStackDeleteAllBonds();
 }
 
+// a BLEDevice of an address, to compare with
+class BLEWchDevice : public BLEDevice {
+public:
+  BLEWchDevice(uint8_t addressType, uint8_t address[6]) : BLEDevice(addressType, address) {}
+};
+
 uint16_t BLEWchClass::getMTU(const BLEDevice &peer) const {
   // BLEDevice gives its address only as text, most significant byte first
   String text = const_cast<BLEDevice &>(peer).address();
@@ -55,7 +61,7 @@ uint16_t BLEWchClass::getMTU(const BLEDevice &peer) const {
   }
   for (uint8_t type = 0; type <= 1; type++) {  // public, random
     uint16_t handle = ATT.connectionHandle(type, address);
-    if (handle != 0xffff) {
+    if (handle != 0xffff && BLEWchDevice(type, address) == peer) {
       return ATT.mtu(handle);
     }
   }

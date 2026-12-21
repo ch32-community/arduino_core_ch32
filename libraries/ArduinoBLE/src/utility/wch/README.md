@@ -42,8 +42,13 @@ Left out, because this core doesn't use it:
 - The stack's link layer runs in the stack's task loop, not in interrupts. The core
   turns it in `loop()` (via `BLE.poll()`) and inside `delay()`. Code that blocks
   for long without `delay()` (busy loops, long blocking reads) drops connections
-  once it exceeds the supervision timeout. ArduinoBLE's event handlers still run
-  only from `BLE.poll()` (or the library's own waits), as upstream.
+  once it exceeds the supervision timeout.
+- `BLE` event handlers (connected, disconnected, discovered) run only from
+  `BLE.poll()` (or the library's own waits), as upstream. Characteristic event
+  handlers (read, written, subscribed, updated) run while the stack handles the
+  request, since its answer depends on them: also inside `delay()`. They should be
+  short; client calls that wait for an answer (reading or writing a remote
+  characteristic, discovery) fail in them.
 
 ## Differences from upstream
 
@@ -59,12 +64,12 @@ Left out, because this core doesn't use it:
 - **Bonds** are stored by the stack in the flash (see `ARDUINOBLE_SNV_ADDR`). The
   key-storage callbacks (`BLE.setStoreLTK()`, `setGetLTK()`, `setStoreIRK()`,
   `setGetIRKs()`) are accepted but not called. `BLEWch.deleteAllBonds()` deletes the bonds.
+  When a peripheral has lost its bond, a new pairing follows if `BLE.setPairable()` allows it.
 - **Connections:** two at a time.
 - **HCI level:** `HCI.debug()` and the raw HCI methods have no effect: there are no
   HCI packets.
 
 ## Extras (`#include <utility/wch/BLEWch.h>`)
-  When a peripheral has lost its bond, a new pairing follows if `BLE.setPairable()` allows it.
 
 The `BLEWch` object. Its names follow arduino-esp32's BLE library where it has
 the same function, so ESP32 sketches port with few changes:

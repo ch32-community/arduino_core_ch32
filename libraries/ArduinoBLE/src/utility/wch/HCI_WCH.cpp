@@ -44,12 +44,22 @@ static bool bleCentralStarted = false;
 
 static bool bleScanWanted = false;  // ArduinoBLE's scan (BLE.scan())
 static uint8_t bleScanUsers = 0;    // BLE5 (BLEWch): HCI_SCAN_USER_*
-static uint8_t bleScanPhys = GAP_PHY_BIT_LE_1M;
+static uint8_t bleScanUserPhys[2] = {0, 0};  // of HCI_SCAN_USER_EXTENDED, HCI_SCAN_USER_SYNC
 static bool bleScanRunning = false;
+static bool bleScanHalting = false;  // bleScanHalt() waits: don't scan again by itself
 static bool bleScanActive = true;
 static bool bleScanFilterDuplicates = true;
 static uint16_t bleScanInterval = 16;
 static uint16_t bleScanWindow = 16;
+
+// the settings of the running scan
+static struct {
+  uint8_t phys;
+  bool active;
+  bool filterDuplicates;
+  uint16_t interval;
+  uint16_t window;
+} bleScanSettings;
 
 static bool bleConnecting = false;
 
@@ -61,6 +71,18 @@ static void (*bleBle5Poll)(void) = NULL;
 
 static bool bleScanNeeded(void) {
   return bleScanWanted || bleScanUsers != 0;
+}
+
+// the PHYs all of the scan's users need
+static uint8_t bleScanPhys(void) {
+  uint8_t phys = bleScanWanted ? GAP_PHY_BIT_LE_1M : 0;
+  if (bleScanUsers & HCI_SCAN_USER_EXTENDED) {
+    phys |= bleScanUserPhys[0];
+  }
+  if (bleScanUsers & HCI_SCAN_USER_SYNC) {
+    phys |= bleScanUserPhys[1];
+  }
+  return phys != 0 ? phys : GAP_PHY_BIT_LE_1M;
 }
 
 static struct {
@@ -94,9 +116,27 @@ static BLEHciEvent bleQueue[QUEUE_NUM];
 static uint8_t bleQueueHead = 0;
 static uint8_t bleQueueCount = 0;
 
+// makes room for a connection event: without the oldest advertising report
+static bool bleQueueDropReport(void) {
+  for (uint8_t i = 0; i < bleQueueCount; i++) {
+    if (bleQueue[(bleQueueHead + i) % QUEUE_NUM].kind != EVENT_ADVERTISING_REPORT) {
+      continue;
+    }
+    for (; i + 1 < bleQueueCount; i++) {
+      bleQueue[(bleQueueHead + i) % QUEUE_NUM] = bleQueue[(bleQueueHead + i + 1) % QUEUE_NUM];
+    }
+    bleQueueCount--;
+    return true;
+  }
+  return false;
+}
+
 static BLEHciEvent *bleQueueAdd(uint8_t kind) {
-  // advertising reports keep room for the connection events
-  if (bleQueueCount >= QUEUE_NUM || (kind == EVENT_ADVERTISING_REPORT && bleQueueCount >= QUEUE_NUM - 2)) {
+  // advertising reports keep room for the connection events, which must not get
+  // lost. Those are few: two connections, and advertising and connecting go on
+  // only after poll().
+  if (kind == EVENT_ADVERTISING_REPORT ? bleQueueCount >= QUEUE_NUM - 2
+                                       : bleQueueCount >= QUEUE_NUM && !bleQueueDropReport()) {
     return NULL;
   }
   BLEHciEvent *event = &bleQueue[(bleQueueHead + bleQueueCount) % QUEUE_NUM];
@@ -127,28 +167,12 @@ static bool bleSetAdvertising(bool enable) {
   }
   if (!enable && !bleStackBusy()) {
     uint32_t start = millis();
-    uint8_t state = GAPROLE_ADVERTISING;
-    while (GAPRole_GetParameter(GAPROLE_STATE, &state) == SUCCESS && state == GAPROLE_ADVERTISING &&
-           millis() - start < 200) {
+    gapRole_States_t state = GAPROLE_ADVERTISING;  // other bits: periodic advertising
+    while (GAPRole_GetParameter(GAPROLE_STATE, &state) == SUCCESS &&
+           (state & GAPROLE_STATE_ADV_MASK) == GAPROLE_ADVERTISING && millis() - start < 200) {
       bleStackProcess();
     }
   }
-  return true;
-}
-
-static bool bleScanStart(void) {
-  if (bleScanRunning) {
-    return true;
-  }
-  GAP_SetParamValue(TGAP_DISC_SCAN, 0);  // no timeout
-  GAP_SetParamValue(TGAP_DISC_SCAN_INT, bleScanInterval);
-  GAP_SetParamValue(TGAP_DISC_SCAN_WIND, bleScanWindow);
-  GAP_SetParamValue(TGAP_FILTER_ADV_REPORTS, bleScanFilterDuplicates ? TRUE : FALSE);
-  GAP_SetParamValue(TGAP_DISC_SCAN_PHY, bleScanPhys);
-  if (GAPRole_CentralStartDiscovery(DEVDISC_MODE_ALL, bleScanActive ? TRUE : FALSE, FALSE) != SUCCESS) {
-    return false;
-  }
-  bleScanRunning = true;
   return true;
 }
 
@@ -157,12 +181,48 @@ static void bleScanHalt(void) {
     return;
   }
   GAPRole_CentralCancelDiscovery();
+  if (bleStackBusy()) {
+    return;  // no waiting here: GAP_DEVICE_DISCOVERY_EVENT follows, and scans again if needed
+  }
   // the discovery ends with GAP_DEVICE_DISCOVERY_EVENT
+  bleScanHalting = true;
   uint32_t start = millis();
-  while (bleScanRunning && !bleStackBusy() && millis() - start < 500) {
+  while (bleScanRunning && millis() - start < 500) {
     bleStackProcess();
   }
+  bleScanHalting = false;
   bleScanRunning = false;
+}
+
+// scans with the current settings: a running scan with others starts again
+static bool bleScanStart(void) {
+  uint8_t phys = bleScanPhys();
+  if (bleScanRunning) {
+    if (bleScanSettings.phys == phys && bleScanSettings.active == bleScanActive &&
+        bleScanSettings.filterDuplicates == bleScanFilterDuplicates &&
+        bleScanSettings.interval == bleScanInterval && bleScanSettings.window == bleScanWindow) {
+      return true;
+    }
+    bleScanHalt();
+    if (bleScanRunning) {
+      return true;  // inside the stack: it starts again when this scan has ended
+    }
+  }
+  GAP_SetParamValue(TGAP_DISC_SCAN, 0);  // no timeout
+  GAP_SetParamValue(TGAP_DISC_SCAN_INT, bleScanInterval);
+  GAP_SetParamValue(TGAP_DISC_SCAN_WIND, bleScanWindow);
+  GAP_SetParamValue(TGAP_FILTER_ADV_REPORTS, bleScanFilterDuplicates ? TRUE : FALSE);
+  GAP_SetParamValue(TGAP_DISC_SCAN_PHY, phys);
+  if (GAPRole_CentralStartDiscovery(DEVDISC_MODE_ALL, bleScanActive ? TRUE : FALSE, FALSE) != SUCCESS) {
+    return false;
+  }
+  bleScanSettings.phys = phys;
+  bleScanSettings.active = bleScanActive;
+  bleScanSettings.filterDuplicates = bleScanFilterDuplicates;
+  bleScanSettings.interval = bleScanInterval;
+  bleScanSettings.window = bleScanWindow;
+  bleScanRunning = true;
+  return true;
 }
 
 static void bleLinkEstablished(gapEstLinkReqEvent_t *event) {
@@ -361,7 +421,7 @@ static void bleCentralEvent(gapRoleEvent_t *event) {
     case GAP_DEVICE_DISCOVERY_EVENT:
       bleScanRunning = false;
       // the discovery ended by itself: go on scanning, unless a connection is made
-      if (bleScanNeeded() && !bleConnecting) {
+      if (bleScanNeeded() && !bleConnecting && !bleScanHalting) {
         bleScanStart();
       }
       break;
@@ -420,14 +480,13 @@ bool bleHciSetScanUser(uint8_t user, bool on, uint8_t phys) {
   if (!bleStackStarted()) {
     return false;
   }
-  uint8_t users = on ? (bleScanUsers | user) : (bleScanUsers & ~user);
-  if (on && phys != 0 && phys != bleScanPhys) {
-    bleScanPhys = phys;
-    bleScanHalt();  // restarted below on the new PHYs
+  if (on) {
+    bleScanUserPhys[user == HCI_SCAN_USER_EXTENDED ? 0 : 1] = phys;
+    bleScanUsers |= user;
+  } else {
+    bleScanUsers &= ~user;
   }
-  bleScanUsers = users;
   if (!bleScanNeeded()) {
-    bleScanPhys = GAP_PHY_BIT_LE_1M;
     bleScanHalt();
     return true;
   }
@@ -492,9 +551,14 @@ void HCIClass::end()
   bleHciBegun = false;
   bleScanWanted = false;
   bleScanUsers = 0;
-  bleScanPhys = GAP_PHY_BIT_LE_1M;
   bleExtAdvertising = false;
+  if (bleBle5Event != NULL) {
+    bleBle5Event(NULL);  // BLEWch's scan and sync end too
+  }
   if (bleStackStarted()) {
+    // GATT.end() deleted the attributes: remove them from the stack too, before
+    // it runs again
+    bleAttClear();
     bleSetAdvertising(false);
     bleScanHalt();
     for (int i = 0; i < CONN_NUM; i++) {
@@ -502,8 +566,6 @@ void HCIClass::end()
         GAPRole_TerminateLink(bleConnections[i].handle);
       }
     }
-    // GATT.end() deleted the attributes: remove them from the stack too
-    bleAttClear();
   }
 }
 
@@ -538,9 +600,17 @@ void HCIClass::poll(unsigned long timeout)
       }
       bool encrypted = linkDB_State(handle, LINK_ENCRYPTED) != 0;
       if (encrypted != bleConnections[i].encrypted) {
-        bleConnections[i].encrypted = encrypted;
-        ATT.setPeerEncryption(handle, encrypted ? PEER_ENCRYPTION::ENCRYPTED_AES : PEER_ENCRYPTION::NO_ENCRYPTION);
+        // not before ATT has the connection (EVENT_LINK_UP below): then in the next turn
+        if (ATT.setPeerEncryption(handle, encrypted ? PEER_ENCRYPTION::ENCRYPTED_AES
+                                                    : PEER_ENCRYPTION::NO_ENCRYPTION)) {
+          bleConnections[i].encrypted = encrypted;
+        }
       }
+    }
+
+    // a scan goes on after a connection attempt
+    if (bleHciBegun && !bleStackBusy() && bleScanNeeded() && !bleScanRunning && !bleConnecting) {
+      bleScanStart();
     }
 
     if (bleBle5Poll != NULL && !bleStackBusy()) {
@@ -731,6 +801,8 @@ int HCIClass::leSetScanEnable(uint8_t enabled, uint8_t duplicates)
     bleScanWanted = false;
     if (!bleScanNeeded()) {
       bleScanHalt();
+    } else if (!bleConnecting) {
+      bleScanStart();  // for the other users
     }
     return 0;
   }

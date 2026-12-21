@@ -291,15 +291,29 @@ static struct {
 static bool blePairingDone = true;
 static bool blePairingNew = false;  // a new pairing, not the encryption with a bond
 
-static void bleProcStart(uint8_t kind, uint16_t connHandle) {
+// false while another procedure waits: a handler that HCI.poll() calls then can't
+// use the client
+static bool bleProcStart(uint8_t kind, uint16_t connHandle) {
+  if (bleProc.kind != PROC_NONE) {
+    return false;
+  }
   memset(&bleProc, 0, sizeof(bleProc));
   bleProc.kind = kind;
   bleProc.connHandle = connHandle;
+  return true;
 }
 
 static void bleProcFinish(bool ok) {
   bleProc.done = true;
   bleProc.ok = ok;
+}
+
+// the connection ends, and its BLERemoteDevice: also an answer that already came
+// is of no use
+static void bleProcConnectionDown(uint16_t connHandle) {
+  if (bleProc.kind != PROC_NONE && bleProc.connHandle == connHandle) {
+    bleProcFinish(false);
+  }
 }
 
 static bool bleUp(uint16_t connHandle) {
@@ -326,6 +340,10 @@ template <typename F> static bStatus_t bleProcSend(unsigned long timeout, F send
       break;
     }
     HCI.poll();
+    if (bleProc.done) {  // disconnected
+      status = bleNotConnected;
+      break;
+    }
   }
   if (status != SUCCESS) {
     bleProc.kind = PROC_NONE;
@@ -380,9 +398,12 @@ static bool bleSecure(uint16_t connHandle) {
   if (link == NULL || linkDB_State(connHandle, LINK_ENCRYPTED) || bleStackBusy()) {
     return false;
   }
+  // a bond made in the peripheral role has no device LTK: the stack would do nothing
+  bleCompleteScBond(connHandle);
   // also when not pairable: with a bond this encrypts the link, a new
   // pairing is refused in the pair state callback
   blePairingDone = false;
+  blePairingNew = false;
   uint8_t mode = GAPBOND_PAIRING_MODE_INITIATE;
   GAPBondMgr_SetParameter(GAPBOND_CENT_PAIRING_MODE, sizeof(mode), &mode);
   GAPBondMgr_LinkEst(link->addrType, link->addr, connHandle, GAP_PROFILE_CENTRAL);
@@ -390,6 +411,7 @@ static bool bleSecure(uint16_t connHandle) {
   uint32_t start = millis();
   while (!blePairingDone && bleUp(connHandle) && millis() - start < PAIRING_TIMEOUT) {
     HCI.poll();
+    yield();  // USB: this can take seconds
   }
   return bleUp(connHandle) && linkDB_State(connHandle, LINK_ENCRYPTED);
 }
@@ -398,12 +420,9 @@ static BLEDevice bleNoDevice;
 
 /* ATTClass */
 
-  // a bond made in the peripheral role has no device LTK: the stack would do nothing
-  bleCompleteScBond(connHandle);
 ATTClass::ATTClass() :
   _maxMtu(23),
   _timeout(5000),
-  blePairingNew = false;
   _longWriteHandle(0x0000),
   _longWriteValue(NULL),
   _longWriteValueLength(0)
@@ -411,7 +430,6 @@ ATTClass::ATTClass() :
   for (int i = 0; i < ATT_MAX_PEERS; i++) {
     _peers[i].connectionHandle = 0xffff;
     _peers[i].role = 0x00;
-    yield();  // USB: this can take seconds
     _peers[i].addressType = 0x00;
     memset(_peers[i].address, 0x00, sizeof(_peers[i].address));
     memset(_peers[i].resolvedAddress, 0x00, sizeof(_peers[i].resolvedAddress));
@@ -744,17 +762,11 @@ void ATTClass::handleData(uint16_t connectionHandle, uint8_t /*dlen*/, uint8_t d
       switch (wch->kinds[event.index]) {
         case KIND_CHAR_VALUE: {
           BLELocalCharacteristic* c = (BLELocalCharacteristic*)a;
+          // the BLERead event first: its handler may write a value of another length
+          c->readValue(device, 0, event.value, 0);
+          value = c->value();
           valueLength = c->valueLength();
-          if (event.offset > valueLength) {
-            event.status = ATT_ERR_INVALID_OFFSET;
-            return;
-          }
-          uint16_t n = min((int)event.maxLen, valueLength - event.offset);
-          // the BLERead event, then the value, like ArduinoBLE's ATT server
-          c->readValue(device, event.offset, event.value, n);
-          *event.length = n;
-          event.status = SUCCESS;
-          return;
+          break;
         }
         case KIND_CCCD: {
           uint16_t cfg = GATTServApp_ReadCharCfg(connectionHandle, (gattCharCfg_t*)event.attr->pValue);
@@ -1065,6 +1077,8 @@ void ATTClass::removeConnection(uint16_t handle, uint8_t /*reason*/)
     _eventHandlers[BLEDisconnected](bleDevice);
   }
 
+  bleProcConnectionDown(handle);
+
   _peers[peerIndex].connectionHandle = 0xffff;
   _peers[peerIndex].role = 0x00;
   _peers[peerIndex].addressType = 0x00;
@@ -1197,6 +1211,8 @@ bool ATTClass::disconnect()
     _longWriteHandle = 0x0000;
     _longWriteValueLength = 0;
 
+    bleProcConnectionDown(_peers[i].connectionHandle);
+
     _peers[i].connectionHandle = 0xffff;
     _peers[i].role = 0x00;
     _peers[i].addressType = 0x00;
@@ -1248,6 +1264,7 @@ static bool bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, c
   msg.handle = handle;
   msg.len = len;
   msg.pValue = NULL;
+  uint8_t* copy = NULL;  // the value, while the stack has no buffer for it
   for (;;) {
     bStatus_t status;
     if (msg.pValue == NULL) {
@@ -1265,13 +1282,23 @@ static bool bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, c
       status = GATT_Indication(connHandle, (attHandleValueInd_t*)&msg, FALSE, bleStackTaskId());
     }
     if (status == SUCCESS) {
+      free(copy);
       return true;  // the stack owns the buffer now
     }
     if (!canWait || status == bleNotConnected || !bleUp(connHandle) || millis() - start > 100) {
       if (msg.pValue != NULL) {
         GATT_bm_free((gattMsg_t*)&msg, opcode);
       }
+      free(copy);
       return false;
+    }
+    if (msg.pValue == NULL && copy == NULL) {
+      copy = (uint8_t*)malloc(len + 1);  // + 1: not NULL for an empty value
+      if (copy == NULL) {
+        return false;
+      }
+      memcpy(copy, value, len);
+      value = copy;
     }
     // TX buffers full, or the last indication isn't confirmed yet: let the stack run, then retry
     bleStackProcess();
@@ -1338,7 +1365,9 @@ int ATTClass::readReq(uint16_t connectionHandle, uint16_t handle, uint8_t respon
     if (bleStackBusy() || !bleUp(connectionHandle)) {
       return 0;
     }
-    bleProcStart(PROC_READ, connectionHandle);
+    if (!bleProcStart(PROC_READ, connectionHandle)) {
+      return 0;
+    }
     bleProc.buffer = &responseBuffer[1];
     bleProc.bufferSize = 255;  // ArduinoBLE's buffers have 256 bytes
     attReadReq_t req;
@@ -1376,7 +1405,9 @@ int ATTClass::writeReq(uint16_t connectionHandle, uint16_t handle, const uint8_t
     if (bleStackBusy() || !bleUp(connectionHandle)) {
       return 0;
     }
-    bleProcStart(PROC_WRITE, connectionHandle);
+    if (!bleProcStart(PROC_WRITE, connectionHandle)) {
+      return 0;
+    }
     attWriteReq_t req;
     req.handle = handle;
     req.len = dataLen;
@@ -1565,7 +1596,9 @@ bool ATTClass::exchangeMtu(uint16_t connectionHandle)
   if (bleStackBusy() || !bleUp(connectionHandle)) {
     return false;
   }
-  bleProcStart(PROC_MTU, connectionHandle);
+  if (!bleProcStart(PROC_MTU, connectionHandle)) {
+    return false;
+  }
   attExchangeMTUReq_t req;
   req.clientRxMTU = _maxMtu;
   if (bleProcSend(_timeout, [&]() { return GATT_ExchangeMTU(connectionHandle, &req, bleStackTaskId()); }) ==
@@ -1581,7 +1614,9 @@ bool ATTClass::discoverServices(uint16_t connectionHandle, BLERemoteDevice* devi
 {
   BLEUuid serviceUuid(serviceUuidFilter);
 
-  bleProcStart(PROC_SERVICES, connectionHandle);
+  if (!bleProcStart(PROC_SERVICES, connectionHandle)) {
+    return false;
+  }
   bleProc.device = device;
   bleProc.serviceUuid = serviceUuidFilter != NULL ? &serviceUuid : NULL;
   if (bleProcSend(_timeout, [&]() { return GATT_DiscAllPrimaryServices(connectionHandle, bleStackTaskId()); }) !=
@@ -1601,7 +1636,9 @@ bool ATTClass::discoverCharacteristics(uint16_t connectionHandle, BLERemoteDevic
       continue;  // found before (a discovery of another service)
     }
 
-    bleProcStart(PROC_CHARACTERISTICS, connectionHandle);
+    if (!bleProcStart(PROC_CHARACTERISTICS, connectionHandle)) {
+      return false;
+    }
     bleProc.service = service;
     if (bleProcSend(_timeout, [&]() {
           return GATT_DiscAllChars(connectionHandle, service->startHandle(), service->endHandle(), bleStackTaskId());
@@ -1644,7 +1681,9 @@ bool ATTClass::discoverDescriptors(uint16_t connectionHandle, BLERemoteDevice* d
         continue;
       }
 
-      bleProcStart(PROC_DESCRIPTORS, connectionHandle);
+      if (!bleProcStart(PROC_DESCRIPTORS, connectionHandle)) {
+        return false;
+      }
       bleProc.characteristic = characteristic;
       if (bleProcSend(_timeout, [&]() {
             return GATT_DiscAllCharDescs(connectionHandle, reqStartHandle, reqEndHandle, bleStackTaskId());

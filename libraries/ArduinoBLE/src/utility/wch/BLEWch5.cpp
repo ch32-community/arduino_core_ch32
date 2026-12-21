@@ -125,8 +125,26 @@ static BLEPhy ble5Phy(uint8_t phy) {
 
 /* the stack's callback (from TMOS_SystemProcess()) */
 
+// makes room for a sync event: without the oldest report
+static bool ble5QueueDropReport(void) {
+  // the first event is in use while its handler runs
+  for (uint8_t i = ble5->dispatching ? 1 : 0; i < ble5->queueCount; i++) {
+    uint8_t kind = ble5->queue[(ble5->queueHead + i) % QUEUE_NUM].kind;
+    if (kind != EVENT_SCAN_RESULT && kind != EVENT_PERIODIC_REPORT) {
+      continue;
+    }
+    for (; i + 1 < ble5->queueCount; i++) {
+      ble5->queue[(ble5->queueHead + i) % QUEUE_NUM] = ble5->queue[(ble5->queueHead + i + 1) % QUEUE_NUM];
+    }
+    ble5->queueCount--;
+    return true;
+  }
+  return false;
+}
+
 static BLEWch5Event *ble5QueueAdd(uint8_t kind) {
-  if (ble5->queueCount >= QUEUE_NUM) {
+  bool report = kind == EVENT_SCAN_RESULT || kind == EVENT_PERIODIC_REPORT;
+  if (ble5->queueCount >= QUEUE_NUM && (report || !ble5QueueDropReport())) {
     return NULL;  // dropped, like a controller with full buffers
   }
   BLEWch5Event *event = &ble5->queue[(ble5->queueHead + ble5->queueCount) % QUEUE_NUM];
@@ -142,6 +160,17 @@ static BLEWch5Event *ble5QueueAdd(uint8_t kind) {
 }
 
 static void ble5Event(gapRoleEvent_t *event) {
+  if (event == NULL) {
+    // BLE.end(): the scan and the sync being created end, the handlers stay
+    if (ble5->syncCreating) {
+      GAPRole_CancelSync();
+    }
+    ble5->scanning = false;
+    ble5->syncCreating = false;
+    ble5->syncScanDone = false;
+    ble5->queueCount = ble5->dispatching ? 1 : 0;  // the event whose handler runs
+    return;
+  }
   switch (event->gap.opcode) {
     case GAP_DEVICE_INFO_EVENT: {
       if (!ble5->scanning) {
@@ -612,13 +641,13 @@ bool BLEWchClass::createPeriodicSync(const String &address, uint8_t sid, uint16_
   sync.skip = skipCount;
   uint32_t timeout = timeoutMs / 10;  // n * 10 ms
   sync.syncTimeout = timeout < 0x000A ? 0x000A : timeout > 0x4000 ? 0x4000 : timeout;
+  // the controller finds the train while it scans: on both primary PHYs
+  bleHciSetScanUser(HCI_SCAN_USER_SYNC, true, GAP_PHY_BIT_LE_1M | GAP_PHY_BIT_LE_CODED);
   if (GAPRole_CreateSync(&sync) != SUCCESS) {
+    bleHciSetScanUser(HCI_SCAN_USER_SYNC, false, 0);
     return false;
   }
   ble5->syncCreating = true;
-  // the controller finds the train while it scans: on both primary PHYs,
-  // unless the extended scan runs already
-  bleHciSetScanUser(HCI_SCAN_USER_SYNC, true, ble5->scanning ? 0 : (GAP_PHY_BIT_LE_1M | GAP_PHY_BIT_LE_CODED));
   return true;
 }
 
