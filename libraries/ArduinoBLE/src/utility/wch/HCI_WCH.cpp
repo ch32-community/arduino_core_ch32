@@ -63,6 +63,20 @@ static struct {
 
 static bool bleConnecting = false;
 
+// Only the peer's first packet proves a connection: when the peripheral misses the
+// connection request, the link ends after six intervals with this reason (Core
+// Specification), and a central is meant to try again. A CH582 as central loses
+// about one of six connections this way. leCreateConn()'s connection is reported
+// when that time has passed, and tried again until then.
+#define REASON_NOT_ESTABLISHED 0x3E
+#define CONNECT_RETRIES 3
+static struct {
+  uint8_t addressType;
+  uint8_t address[B_ADDR_LEN];
+  uint8_t retries;  // left
+  bool again;       // try again in poll()
+} bleConnect;
+
 // BLE5 (BLEWch): extended advertising instead of ArduinoBLE's, and the
 // handler of the extended advertising reports and periodic sync events
 static bool bleExtAdvertising = false;
@@ -109,6 +123,7 @@ struct BLEHciEvent {
   uint16_t interval;
   uint16_t latency;
   uint16_t supervisionTimeout;  // link down: the reason
+  uint32_t time;                // link up: millis()
   uint8_t data[ADV_DATA_MAX];
 };
 
@@ -116,19 +131,43 @@ static BLEHciEvent bleQueue[QUEUE_NUM];
 static uint8_t bleQueueHead = 0;
 static uint8_t bleQueueCount = 0;
 
+static void bleQueueRemove(uint8_t i) {
+  for (; i + 1 < bleQueueCount; i++) {
+    bleQueue[(bleQueueHead + i) % QUEUE_NUM] = bleQueue[(bleQueueHead + i + 1) % QUEUE_NUM];
+  }
+  bleQueueCount--;
+}
+
 // makes room for a connection event: without the oldest advertising report
 static bool bleQueueDropReport(void) {
   for (uint8_t i = 0; i < bleQueueCount; i++) {
-    if (bleQueue[(bleQueueHead + i) % QUEUE_NUM].kind != EVENT_ADVERTISING_REPORT) {
-      continue;
+    if (bleQueue[(bleQueueHead + i) % QUEUE_NUM].kind == EVENT_ADVERTISING_REPORT) {
+      bleQueueRemove(i);
+      return true;
     }
-    for (; i + 1 < bleQueueCount; i++) {
-      bleQueue[(bleQueueHead + i) % QUEUE_NUM] = bleQueue[(bleQueueHead + i + 1) % QUEUE_NUM];
-    }
-    bleQueueCount--;
-    return true;
   }
   return false;
+}
+
+// takes the link up event of a connection as central out of the queue; false if it
+// was reported already. BLE_WCH_NO_CONNECTION: of any.
+static bool bleQueueTakeLinkUp(uint16_t *handle) {
+  for (uint8_t i = 0; i < bleQueueCount; i++) {
+    BLEHciEvent *event = &bleQueue[(bleQueueHead + i) % QUEUE_NUM];
+    if (event->kind == EVENT_LINK_UP && event->type == HCI_ROLE_CENTRAL &&
+        (*handle == BLE_WCH_NO_CONNECTION || event->handle == *handle)) {
+      *handle = event->handle;
+      bleQueueRemove(i);
+      return true;
+    }
+  }
+  return false;
+}
+
+// a new connection as central that may still turn out not to be established
+static bool bleQueueHeld(const BLEHciEvent *event) {
+  return event->kind == EVENT_LINK_UP && event->type == HCI_ROLE_CENTRAL &&
+         millis() - event->time < event->interval * 7u * 5 / 4 + 5;  // 1.25 ms
 }
 
 static BLEHciEvent *bleQueueAdd(uint8_t kind) {
@@ -261,6 +300,7 @@ static void bleLinkEstablished(gapEstLinkReqEvent_t *event) {
   queued->latency = event->connLatency;
   queued->supervisionTimeout = event->connTimeout;
   queued->clockAccuracy = event->clockAccuracy;
+  queued->time = millis();
 }
 
 static void bleLinkTerminated(gapTerminateLinkEvent_t *event) {
@@ -271,6 +311,15 @@ static void bleLinkTerminated(gapTerminateLinkEvent_t *event) {
   bleConnections[index].handle = BLE_WCH_NO_CONNECTION;
   bleConnections[index].encrypted = false;
   bleAttConnectionDown(event->connectionHandle);
+
+  uint16_t handle = event->connectionHandle;
+  if (event->reason == REASON_NOT_ESTABLISHED && bleConnect.retries > 0 && !bleConnecting &&
+      bleQueueTakeLinkUp(&handle)) {
+    bleConnect.retries--;
+    bleConnect.again = true;
+    bleConnecting = true;  // no scan in between
+    return;
+  }
 
   BLEHciEvent *queued = bleQueueAdd(EVENT_LINK_DOWN);
   if (queued != NULL) {
@@ -539,6 +588,8 @@ int HCIClass::begin()
   }
   bleQueueHead = 0;
   bleQueueCount = 0;
+  bleConnect.again = false;
+  bleConnecting = false;
   // GATT.begin() follows: a new attribute list
   bleAttClear();
   bleHciBegun = true;
@@ -609,6 +660,13 @@ void HCIClass::poll(unsigned long timeout)
     }
 
     // a scan goes on after a connection attempt
+    if (bleConnect.again && !bleStackBusy()) {
+      bleConnect.again = false;
+      if (GAPRole_CentralEstablishLink(FALSE, FALSE, bleConnect.addressType, bleConnect.address) != SUCCESS) {
+        bleConnecting = false;
+      }
+    }
+
     if (bleHciBegun && !bleStackBusy() && bleScanNeeded() && !bleScanRunning && !bleConnecting) {
       bleScanStart();
     }
@@ -617,7 +675,7 @@ void HCIClass::poll(unsigned long timeout)
       bleBle5Poll();  // BLEWch's BLE5 events
     }
 
-    while (bleQueueCount > 0) {
+    while (bleQueueCount > 0 && !bleQueueHeld(&bleQueue[bleQueueHead])) {
       // copied out first: a handler may poll again
       BLEHciEvent event = bleQueue[bleQueueHead];
       bleQueueHead = (bleQueueHead + 1) % QUEUE_NUM;
@@ -834,6 +892,10 @@ int HCIClass::leCreateConn(uint16_t interval, uint16_t window, uint8_t /*initiat
   GAP_SetParamValue(TGAP_CONN_EST_MIN_CE_LEN, minCeLength);
   GAP_SetParamValue(TGAP_CONN_EST_MAX_CE_LEN, maxCeLength);
 
+  bleConnect.addressType = peerBdaddrType;
+  memcpy(bleConnect.address, peerBdaddr, B_ADDR_LEN);
+  bleConnect.retries = CONNECT_RETRIES;
+  bleConnect.again = false;
   bleConnecting = true;
   if (GAPRole_CentralEstablishLink(FALSE, FALSE, peerBdaddrType, peerBdaddr) != SUCCESS) {
     bleConnecting = false;
@@ -856,10 +918,22 @@ int HCIClass::leConnUpdate(uint16_t handle, uint16_t minInterval, uint16_t maxIn
 
 int HCIClass::leCancelConn()
 {
+  bleConnect.retries = 0;
+  uint16_t handle = BLE_WCH_NO_CONNECTION;
+  if (bleQueueTakeLinkUp(&handle)) {
+    GAPRole_TerminateLink(handle);  // connected, but not reported yet
+  }
   if (!bleConnecting) {
     return 0;
   }
-  GAPRole_TerminateLink(GAP_CONNHANDLE_INIT);
+  if (bleConnect.again) {
+    bleConnect.again = false;  // between two attempts
+    bleConnecting = false;
+  } else {
+    // as in WCH's Central example. GAP_CONNHANDLE_INIT fails: this function only knows
+    // the handles of connections, and every later attempt would fail.
+    GAPRole_TerminateLink(INVALID_CONNHANDLE);
+  }
   // the attempt ends with GAP_LINK_ESTABLISHED_EVENT (bleConnecting = false)
   uint32_t start = millis();
   while (bleConnecting && !bleStackBusy() && millis() - start < 500) {
