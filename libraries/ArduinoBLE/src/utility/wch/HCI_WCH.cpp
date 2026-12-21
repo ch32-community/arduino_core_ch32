@@ -42,7 +42,9 @@
 static bool blePeripheralStarted = false;
 static bool bleCentralStarted = false;
 
-static bool bleScanWanted = false;
+static bool bleScanWanted = false;  // ArduinoBLE's scan (BLE.scan())
+static uint8_t bleScanUsers = 0;    // BLE5 (BLEWch): HCI_SCAN_USER_*
+static uint8_t bleScanPhys = GAP_PHY_BIT_LE_1M;
 static bool bleScanRunning = false;
 static bool bleScanActive = true;
 static bool bleScanFilterDuplicates = true;
@@ -50,6 +52,16 @@ static uint16_t bleScanInterval = 16;
 static uint16_t bleScanWindow = 16;
 
 static bool bleConnecting = false;
+
+// BLE5 (BLEWch): extended advertising instead of ArduinoBLE's, and the
+// handler of the extended advertising reports and periodic sync events
+static bool bleExtAdvertising = false;
+static void (*bleBle5Event)(gapRoleEvent_t *event) = NULL;
+static void (*bleBle5Poll)(void) = NULL;
+
+static bool bleScanNeeded(void) {
+  return bleScanWanted || bleScanUsers != 0;
+}
 
 static struct {
   uint16_t handle;
@@ -132,6 +144,7 @@ static bool bleScanStart(void) {
   GAP_SetParamValue(TGAP_DISC_SCAN_INT, bleScanInterval);
   GAP_SetParamValue(TGAP_DISC_SCAN_WIND, bleScanWindow);
   GAP_SetParamValue(TGAP_FILTER_ADV_REPORTS, bleScanFilterDuplicates ? TRUE : FALSE);
+  GAP_SetParamValue(TGAP_DISC_SCAN_PHY, bleScanPhys);
   if (GAPRole_CentralStartDiscovery(DEVDISC_MODE_ALL, bleScanActive ? TRUE : FALSE, FALSE) != SUCCESS) {
     return false;
   }
@@ -223,6 +236,72 @@ static void bleAdvertisingReport(gapDeviceInfoEvent_t *info) {
   memcpy(queued->data, info->pEvtData, queued->length);
 }
 
+// An extended advertising report, for ArduinoBLE's scan too (BLE.scan() then
+// finds BLE5 advertisers): as the legacy report of the same kind, if the data
+// fits into one
+// the stack's extended report type (bits 0-4: GAP_ADRPT_*, a number) as HCI's
+// event type bits (GAP_ADRPT_ADV_CONNECTABLE ...)
+#define BLE_ADRPT_ADV_LEGACY (1 << 4)  // HCI's, which the stack's header lacks
+uint8_t bleHciExtReportFlags(uint8_t eventType) {
+  static const uint8_t flags[] = {
+    BLE_ADRPT_ADV_LEGACY | GAP_ADRPT_ADV_CONNECTABLE | GAP_ADRPT_ADV_SCANNABLE,  // ADV_IND
+    BLE_ADRPT_ADV_LEGACY | GAP_ADRPT_ADV_CONNECTABLE | GAP_ADRPT_ADV_DITECTED,   // ADV_DIRECT_IND
+    BLE_ADRPT_ADV_LEGACY | GAP_ADRPT_ADV_SCANNABLE,                              // ADV_SCAN_IND
+    BLE_ADRPT_ADV_LEGACY,                                                        // ADV_NONCONN_IND
+    BLE_ADRPT_ADV_LEGACY | GAP_ADRPT_ADV_SCANNABLE | GAP_ADRPT_SCAN_RESPONSE,    // SCAN_RSP
+    GAP_ADRPT_ADV_CONNECTABLE | GAP_ADRPT_ADV_DITECTED,                          // EXT_CONN_DIRECT
+    GAP_ADRPT_ADV_SCANNABLE,                                                     // EXT_SCAN_UNDIRECT
+    0,                                                                           // EXT_NONCONN_NONSCAN_UNDIRECT
+    GAP_ADRPT_ADV_CONNECTABLE,                                                   // EXT_CONN_UNDIRECT
+    GAP_ADRPT_ADV_SCANNABLE | GAP_ADRPT_ADV_DITECTED,                            // EXT_SCAN_DIRECT
+    GAP_ADRPT_ADV_DITECTED,                                                      // EXT_NONCONN_NONSCAN_DIRECT
+    GAP_ADRPT_ADV_SCANNABLE | GAP_ADRPT_SCAN_RESPONSE,                           // EXT_SCAN_RESPONSE
+  };
+  uint8_t type = eventType & ~GAP_ADRPT_EXT_DATA_MASK;
+  return type < sizeof(flags) ? flags[type] : 0;
+}
+
+static void bleExtAdvertisingReport(gapExtAdvDeviceInfoEvent_t *info) {
+  if (!bleScanWanted || info->dataLen > ADV_DATA_MAX ||
+      (info->eventType & GAP_ADRPT_EXT_DATA_MASK) != GAP_ADRPT_EXT_DATA_COMPLETE) {
+    return;
+  }
+  // as legacy reports, for ArduinoBLE's GAP
+  uint8_t flags = bleHciExtReportFlags(info->eventType);
+  uint8_t type;
+  if (flags & GAP_ADRPT_SCAN_RESPONSE) {
+    type = GAP_ADRPT_SCAN_RSP;
+  } else if (flags & GAP_ADRPT_ADV_CONNECTABLE) {
+    type = GAP_ADRPT_ADV_IND;
+  } else if (flags & GAP_ADRPT_ADV_SCANNABLE) {
+    type = GAP_ADRPT_ADV_SCAN_IND;
+  } else {
+    type = GAP_ADRPT_ADV_NONCONN_IND;
+  }
+  BLEHciEvent *queued = bleQueueAdd(EVENT_ADVERTISING_REPORT);
+  if (queued == NULL) {
+    return;
+  }
+  queued->type = type;
+  queued->addressType = info->addrType;
+  memcpy(queued->address, info->addr, B_ADDR_LEN);
+  queued->rssi = info->rssi;
+  queued->length = info->dataLen;
+  memcpy(queued->data, info->pEvtData, info->dataLen);
+  // ArduinoBLE lists an ADV_IND's device after its scan response, which
+  // connectable extended advertising (never scannable) doesn't have: an empty one
+  if (type == GAP_ADRPT_ADV_IND && !(flags & GAP_ADRPT_ADV_SCANNABLE)) {
+    queued = bleQueueAdd(EVENT_ADVERTISING_REPORT);
+    if (queued != NULL) {
+      queued->type = GAP_ADRPT_SCAN_RSP;
+      queued->addressType = info->addrType;
+      memcpy(queued->address, info->addr, B_ADDR_LEN);
+      queued->rssi = info->rssi;
+      queued->length = 0;
+    }
+  }
+}
+
 /* the roles' callbacks */
 
 static void blePeripheralStateChange(gapRole_States_t newState, gapRoleEvent_t *pEvent) {
@@ -275,12 +354,28 @@ static void bleCentralEvent(gapRoleEvent_t *event) {
       break;
     case GAP_DEVICE_INFO_EVENT:
       bleAdvertisingReport(&event->deviceInfo);
+      if (bleBle5Event != NULL) {
+        bleBle5Event(event);
+      }
       break;
     case GAP_DEVICE_DISCOVERY_EVENT:
       bleScanRunning = false;
       // the discovery ended by itself: go on scanning, unless a connection is made
-      if (bleScanWanted && !bleConnecting) {
+      if (bleScanNeeded() && !bleConnecting) {
         bleScanStart();
+      }
+      break;
+    case GAP_EXT_ADV_DEVICE_INFO_EVENT:
+      bleExtAdvertisingReport(&event->deviceExtAdvInfo);
+      if (bleBle5Event != NULL) {
+        bleBle5Event(event);
+      }
+      break;
+    case GAP_SYNC_ESTABLISHED_EVENT:
+    case GAP_PERIODIC_ADV_DEVICE_INFO_EVENT:
+    case GAP_SYNC_LOST_EVENT:
+      if (bleBle5Event != NULL) {
+        bleBle5Event(event);
       }
       break;
     case GAP_LINK_ESTABLISHED_EVENT:
@@ -314,6 +409,40 @@ static bool bleHciBegun = false;
 
 bool bleHciBegunState(void) {
   return bleHciBegun;
+}
+
+void bleHciSetBle5Handlers(void (*event)(gapRoleEvent_t *event), void (*poll)(void)) {
+  bleBle5Event = event;
+  bleBle5Poll = poll;
+}
+
+bool bleHciSetScanUser(uint8_t user, bool on, uint8_t phys) {
+  if (!bleStackStarted()) {
+    return false;
+  }
+  uint8_t users = on ? (bleScanUsers | user) : (bleScanUsers & ~user);
+  if (on && phys != 0 && phys != bleScanPhys) {
+    bleScanPhys = phys;
+    bleScanHalt();  // restarted below on the new PHYs
+  }
+  bleScanUsers = users;
+  if (!bleScanNeeded()) {
+    bleScanPhys = GAP_PHY_BIT_LE_1M;
+    bleScanHalt();
+    return true;
+  }
+  if (bleConnecting) {
+    return true;  // after the connection attempt
+  }
+  return bleScanStart();
+}
+
+bool bleHciSetExtAdvertising(bool enable) {
+  bleExtAdvertising = enable;
+  if (!enable) {
+    return bleSetAdvertising(false);
+  }
+  return HCI.leSetAdvertiseEnable(0x01) == 0;
 }
 
 int bleHciConnections(uint16_t handles[], int max) {
@@ -362,6 +491,9 @@ void HCIClass::end()
   // the stack can't be stopped: what ArduinoBLE set up ends
   bleHciBegun = false;
   bleScanWanted = false;
+  bleScanUsers = 0;
+  bleScanPhys = GAP_PHY_BIT_LE_1M;
+  bleExtAdvertising = false;
   if (bleStackStarted()) {
     bleSetAdvertising(false);
     bleScanHalt();
@@ -411,6 +543,10 @@ void HCIClass::poll(unsigned long timeout)
       }
     }
 
+    if (bleBle5Poll != NULL && !bleStackBusy()) {
+      bleBle5Poll();  // BLEWch's BLE5 events
+    }
+
     while (bleQueueCount > 0) {
       // copied out first: a handler may poll again
       BLEHciEvent event = bleQueue[bleQueueHead];
@@ -432,7 +568,7 @@ void HCIClass::poll(unsigned long timeout)
         case EVENT_LINK_DOWN:
           ATT.removeConnection(event.handle, event.supervisionTimeout);
           L2CAPSignaling.removeConnection(event.handle, event.supervisionTimeout);
-          if (GAP.advertising()) {
+          if (GAP.advertising() || bleExtAdvertising) {
             leSetAdvertiseEnable(0x01);
           }
           break;
@@ -593,7 +729,9 @@ int HCIClass::leSetScanEnable(uint8_t enabled, uint8_t duplicates)
   }
   if (!enabled) {
     bleScanWanted = false;
-    bleScanHalt();
+    if (!bleScanNeeded()) {
+      bleScanHalt();
+    }
     return 0;
   }
   bleScanFilterDuplicates = duplicates != 0;
@@ -627,7 +765,7 @@ int HCIClass::leCreateConn(uint16_t interval, uint16_t window, uint8_t /*initiat
   bleConnecting = true;
   if (GAPRole_CentralEstablishLink(FALSE, FALSE, peerBdaddrType, peerBdaddr) != SUCCESS) {
     bleConnecting = false;
-    if (bleScanWanted) {
+    if (bleScanNeeded()) {
       bleScanStart();
     }
     return -1;
@@ -656,7 +794,7 @@ int HCIClass::leCancelConn()
     bleStackProcess();
   }
   bleConnecting = false;
-  if (bleScanWanted) {
+  if (bleScanNeeded()) {
     bleScanStart();
   }
   return 0;

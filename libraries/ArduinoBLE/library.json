@@ -6,7 +6,7 @@
   "frameworks": "arduino",
   "platforms": "ch32v",
   "build": {
-    "flags": ["-Lsrc/QingKe-V4C", "-lwchble"],
+    "extraScript": "link_ble_lib.py",
     "libArchive": false
   }
 }

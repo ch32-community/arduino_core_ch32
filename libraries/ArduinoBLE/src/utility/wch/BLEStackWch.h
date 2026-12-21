@@ -94,6 +94,19 @@ void bleHciStartDevice(void);
 bool bleHciRolesStarted(void);
 int bleHciConnections(uint16_t handles[], int max);  // the open connections
 bool bleHciBegunState(void);  // between BLE.begin() and BLE.end()
+// BLE5 (BLEWch): the handler of extended advertising reports and periodic sync
+// events (from the stack's callback, GAP_EXT_ADV_DEVICE_INFO_EVENT etc.), and
+// what runs in HCI.poll() (BLE.poll())
+void bleHciSetBle5Handlers(void (*event)(gapRoleEvent_t *event), void (*poll)(void));
+// scanning for a user besides ArduinoBLE's scan, on the PHYs phys
+// (GAP_PHY_BIT_*; 0: unchanged); the scan runs while anyone needs it
+uint8_t bleHciExtReportFlags(uint8_t eventType);
+#define HCI_SCAN_USER_EXTENDED 0x01  // BLEWch.startExtendedScan()
+#define HCI_SCAN_USER_SYNC     0x02  // a periodic sync being created
+bool bleHciSetScanUser(uint8_t user, bool on, uint8_t phys);
+// advertising with the extended advertising parameters set (BLEWch), also
+// again after a disconnection
+bool bleHciSetExtAdvertising(bool enable);
 
 /* ATT_WCH.cpp */
 

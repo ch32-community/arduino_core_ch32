@@ -6,11 +6,12 @@
 
 #if defined(ARDUINOBLE_WCH)
 
+#include "utility/wch/BLEWch.h"  // first: <functional> (BLEWch.h)
+
 #include <stdlib.h>
 
 #include "utility/ATT.h"
 #include "utility/wch/BLEStackWch.h"
-#include "utility/wch/BLEWch.h"
 
 BLEWchClass BLEWch;
 

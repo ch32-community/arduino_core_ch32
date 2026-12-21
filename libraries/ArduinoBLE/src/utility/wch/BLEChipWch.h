@@ -22,6 +22,7 @@
 // CH32V208: libwchble V1.4 (CH32V20x EVT V2.5)
 #define ARDUINOBLE_WCH 1
 #define ARDUINOBLE_WCH_V20X 1
+#define ARDUINOBLE_WCH_BLE5_QUEUE 4  // BLEWch's BLE 5 reports (BLEWch5.cpp)
 #endif
 
 #endif

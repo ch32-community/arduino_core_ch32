@@ -27,6 +27,7 @@ Left out, because this core doesn't use it:
 | `BLERandom.cpp` | random numbers for the stack and the passkeys (its own generator is predictable) |
 | `BLESecureConnections.cpp`, `micro-ecc/` | P-256 and AES-CMAC for LE Secure Connections |
 | `BLEWch.h`, `BLEWch.cpp` | extras beyond ArduinoBLE's API (`BLEWch`) |
+| `BLEWch5.cpp` | `BLEWch`'s BLE 5 functions (linked only when a sketch uses one) |
 | `wchble.h` | WCH's stack header (CH32V208) |
 
 ## Requirements
@@ -77,17 +78,42 @@ the same function, so ESP32 sketches port with few changes:
 | `getMTU(device)` | ATT MTU of a connection: notifications and writes carry up to MTU - 3 bytes | `BLEConnInfo::getMTU()` |
 | `getMinMTU()` | the smallest ATT MTU of all connections | |
 
+### BLE 5: extended and periodic advertising
+
+Also with arduino-esp32's names (`BLEAdvertising`, `BLEScan`, `BLEAdvertisedDevice`),
+on the `BLEWch` object. WCH's stack has one advertising set: `instance` is 0. The
+examples in `examples/WCH` are arduino-esp32's BLE 5 examples, ported.
+
+| `BLEWch.` | Meaning |
+| --- | --- |
+| `setExtType(0, type)` | `BLEAdvType::ConnectableScannable` (connectable; extended advertising can't be both), `ScannableUndirected`, `NonConnectable` (needed for periodic advertising) |
+| `setExtPhy(0, primary, secondary)` | `BLEPhy::PHY_1M`, `PHY_Coded` (primary), also `PHY_2M` (secondary) |
+| `setExtInterval(0, min, max)`, `setExtSID(0, sid)` | interval in 0.625 ms units; advertising set ID |
+| `setExtAdvertisementData(0, data)`, `setExtScanResponseData(0, data)` | a `BLEAdvertisingData`, or raw bytes up to 460 |
+| `startExtended(0, durationMs, maxEvents)`, `stopExtended(0)` | extended advertising replaces `BLE.advertise()`; 0 = no limit |
+| `setPeriodicAdvInterval(0, min, max)`, `setPeriodicAdvTxPower(0, on)`, `setPeriodicAdvData(0, data)` | interval in 1.25 ms units; data also while it runs |
+| `startPeriodicAdv(0)`, `stopPeriodicAdv(0)` | after `startExtended()`, with `NonConnectable` |
+| `onExtendedScanResult(handler)` | called from `BLE.poll()` with a `BLEWchAdvertisedDevice`: `getAddress()`, `getName()`, `getRSSI()`, `getPrimaryPhy()`, `getSecondaryPhy()`, `getAdvSID()` (0xFF: legacy), `getPeriodicInterval()`, `isLegacyAdvertisement()`, `isConnectable()`, `getPayload()` ... |
+| `startExtendedScan(durationMs, scan1M, scanCoded, active)`, `stopExtendedScan()`, `isExtendedScanning()` | extended and legacy advertising; 0 = until stopped. `BLE.scan()` keeps working alongside |
+| `createPeriodicSync(device, skip, timeoutMs)`, `createPeriodicSync(address, sid, ...)` | sync to a periodic advertiser; scans by itself until the sync is established |
+| `onPeriodicSync(handler)`, `onPeriodicReport(handler)`, `onPeriodicLost(handler)` | sync established (handle, SID, address, PHY, interval), data (handle, RSSI, TX power, data, length), sync lost |
+| `cancelPeriodicSyncCreate()`, `terminatePeriodicSync(handle)` | |
+
+ArduinoBLE's own scan (`BLE.scan()`, `BLE.available()`) also lists extended
+advertisers whose data fits a legacy report (31 bytes), so `connect()` works with
+`BLEWch` extended advertising too.
+
 ## Another chip with WCH's BLE stack
 
 The files above `BLEChipWch_*.cpp` only use the stack's API (GAP roles, GATT,
 bond manager, TMOS), which WCH's BLE libraries share (checked against
 LIBCH58xBLE V2.1 for the CH58x). A new chip family needs:
 
-1. its macro and `ARDUINOBLE_WCH` in `BLEChipWch.h`
+1. its macro, `ARDUINOBLE_WCH` and `ARDUINOBLE_WCH_BLE5_QUEUE` in `BLEChipWch.h`
 2. the stack's header from WCH's EVT (`EXAM/BLE/LIB`), included in `BLEStackWch.h`
 3. the stack library as `src/<build.mcu>/libwchble.a` (`precompiled=true` takes
    the folder of the chip's core; chips with different stack libraries need
-   different folders)
+   different folders), and the folder in `link_ble_lib.py` (PlatformIO)
 4. `BLEChipWch_<family>.cpp`: the functions under "BLEChipWch_<family>.cpp" in
    `BLEStackWch.h`, from the HAL of WCH's EVT (`EXAM/BLE/HAL`)
 
@@ -108,20 +134,23 @@ example the timing clock: `ClockFrequency`/`ClockAccuracy` on the CH32V208,
 | `ARDUINOBLE_SNV_NUM` | 3 | CH32V208: 256-byte blocks of bond storage |
 | `ARDUINOBLE_LSE` | off | CH32V208: sleep clock from a 32.768 kHz crystal instead of the LSI |
 | `ARDUINOBLE_NO_SECURE_CONNECTIONS` | off | legacy pairing only |
+| `ARDUINOBLE_BLE5_QUEUE` | 4 (CH32V208) | `BLEWch` BLE 5 reports waiting for `BLE.poll()` (about 270 bytes of heap each); more are dropped |
 
 ## Updating
 
 **Upstream ArduinoBLE.** Copy a release over this library, except:
-- `library.properties`, plus `library.json` (PlatformIO), which isn't in upstream
+- `library.properties`, plus `library.json` and `link_ble_lib.py` (PlatformIO),
+  which aren't in upstream
 - `src/QingKe-V4C/`
 - `src/utility/wch/`
+- `examples/WCH/`
 
 Then delete upstream's `src/utility/HCI.cpp`, `src/utility/ATT.cpp` and
 `src/utility/L2CAPSignaling.cpp`, and what is left out (see the top). To check that all
 other files are upstream's:
 
-    diff -r --strip-trailing-cr --exclude=wch --exclude=QingKe-V4C \
-        --exclude=library.properties --exclude=library.json \
+    diff -r --strip-trailing-cr --exclude=wch --exclude=WCH --exclude=QingKe-V4C \
+        --exclude=library.properties --exclude=library.json --exclude=link_ble_lib.py \
         --exclude=extras --exclude=docs --exclude=.github --exclude=.codespellrc \
         --exclude=.gitignore --exclude=CHANGELOG --exclude='HCI?*Transport*' \
         --exclude='CordioHCI*' --exclude=Central --exclude=Peripheral \
