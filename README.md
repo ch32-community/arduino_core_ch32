@@ -44,9 +44,19 @@ The original core was published by WCH ([openwch/arduino_core_ch32](https://gith
    ```
 
 3. Open **Tools → Board → Boards Manager**, search for **ch32**, and click **Install**.
-4. Pick your board under **Tools → Board**, plug in a WCH-LinkE, and hit **Upload**.
+4. Pick your board under **Tools → Board**, choose how to upload under **Tools → Upload method** (see below), and hit **Upload**.
 
 Linux and macOS need a one-time extra step. See [Platform setup](#-platform-setup).
+
+### Upload methods
+
+| Method | What you need | Boards |
+| :-- | :-- | :-- |
+| **WCH-SWD** | A **WCH-LinkE** programmer wired to the chip's SWIO/SWD pins. Uploads with OpenOCD. | All except the Metro CH32V407/467 |
+| **WCH-ISP** | Only a USB cable to a chip with USB, started in WCH's built-in ISP bootloader (how depends on the board, often a BOOT0 button or jumper held during reset). Uploads with [wchisp](https://github.com/ch32-rs/wchisp). | All except the Metro CH32V407/467 |
+| **TinyUF2 (USB drive)** | Only a USB cable, plus the TinyUF2 bootloader on the board. Double-tap RESET and select the board's USB drive as the port. On Windows you can select the board's COM port instead and the upload resets it into the bootloader. | Adafruit Metro CH32V407/467, Adafruit Jaywalk |
+
+The Metro CH32V407/467 ship with TinyUF2 installed. See the [Metro board guide](variants/CH32V4x7/ADAFRUIT_METRO/README.md#tinyuf2) to install or recover it, and the [UF2 notes](tools/uf2/README.md) for more on UF2 uploads.
 
 ### Beta: latest `main`
 
@@ -125,7 +135,7 @@ With Arduino CLI, add the option to the FQBN, for example `--fqbn ch32-community
 
 ## 🖥️ Platform setup
 
-Uploads go through a **WCH-LinkE** programmer using the OpenOCD and toolchain builds from [MounRiver Studio (MRS)](http://www.mounriver.com/).
+**WCH-SWD** uploads go through a **WCH-LinkE** programmer using the OpenOCD and toolchain builds from [MounRiver Studio (MRS)](http://www.mounriver.com/). See [Upload methods](#upload-methods) for the USB-only options.
 
 <details>
 <summary><b>Windows</b></summary>
