@@ -100,8 +100,10 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 | CH32VM00X | CH32V006K8        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32V10x | CH32V103R8T6_BLACK | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32V20x | CH32V203G8U        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
-| CH32V30x | CH32V307VCT6_BLACK | ✅ |   | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
+| CH32V30x | CH32V307VCT6_BLACK | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
+| CH32V4x7 | Adafruit Metro CH32V467 | ✅ | ✅ | ✅ | ✅ | | ✅ | ✅ | | 🟡¹ | ✅² |
 | CH32X035 | CH32X035G8U        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
+| CH32L10x | CH32L103C8T6       |    | ❌ |    |    |    |    |    | |    | |
 
 
 | Family | Board |
@@ -110,6 +112,23 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 | 🟡 | Partial support |
 | ❌ | Not supported by hardware|
 | \[empty\] | Unknown |
+
+¹ `Wire` uses the I3C controller in legacy I2C mode: controller only, 400 kHz, and only with **Clock select → 100 MHz**. See the [Metro board guide](variants/CH32V4x7/ADAFRUIT_METRO/README.md) for its limits.
+² Peripheral (target) mode is on `Wire1`, pins D3/SDA and D2/SCL.
+
+### Chips and boards you can select
+
+| Tools → Board | Tools → Board select |
+| :-- | :-- |
+| CH32V003 | CH32V003F4 (TSSOP20), A4 (SOP16), J4 (SOP8). [Pinouts](variants/CH32V00x/README.md) |
+| CH32V00x/M00x | CH32V002F4, A4, D4, J4 · CH32V006K8, F8, E8 · CH32M007E8. [Pinouts](variants/CH32VM00X/README.md) |
+| CH32X035/X033 | CH32X035G8U · [CH32X033F8P](variants/CH32X035/CH32X033F8P/README.md) |
+| CH32V10x | CH32V103R8T6 |
+| CH32V20x | CH32V203RB, C8, C6, G8, G6 · CH32V208WB · Adafruit QTPy CH32V203G6 · LANA TNY CH32V203G6 |
+| CH32V30x | CH32V307VCT6 |
+| CH32L10x | CH32L103C8T6 |
+| CH32V4x7 | Adafruit Metro CH32V407 · Adafruit Metro CH32V467. [Board guide](variants/CH32V4x7/ADAFRUIT_METRO/README.md) |
+| Adafruit Jaywalk | CH32V203G6 with the 16 KiB TinyUF2 bootloader (see [Upload methods](#upload-methods)) |
 
 Missing your chip? [Open an issue](https://github.com/ch32-community/arduino_core_ch32/issues/new) or send a pull request. New variants are very welcome.
 
