@@ -104,7 +104,8 @@ static struct {
   bool central;  // our role
   bool encrypted;
   bool closing;    // disconnect() was called
-} bleConnections[CONN_NUM] = {{BLE_WCH_NO_CONNECTION, false, false}, {BLE_WCH_NO_CONNECTION, false, false}};
+} bleConnections[CONN_NUM] = {{BLE_WCH_NO_CONNECTION, false, false, false},
+                              {BLE_WCH_NO_CONNECTION, false, false, false}};
 
 static volatile bool bleRssiPending = false;
 static uint16_t bleRssiHandle = BLE_WCH_NO_CONNECTION;
