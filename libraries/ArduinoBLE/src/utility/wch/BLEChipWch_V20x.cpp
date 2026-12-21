@@ -22,14 +22,18 @@
 
 /* Configuration, can be overridden with -D build flags */
 
-// bonding storage: 3 blocks of 256 bytes at the end of the 480 KB flash,
+// bonding storage: 3 blocks of 512 bytes near the end of the 480 KB flash,
 // behind the 448 KB the linker uses for code
 #ifndef ARDUINOBLE_SNV_ADDR
-#define ARDUINOBLE_SNV_ADDR 0x08077C00
+#define ARDUINOBLE_SNV_ADDR 0x08077800
 #endif
 #ifndef ARDUINOBLE_SNV_NUM
 #define ARDUINOBLE_SNV_NUM 3
 #endif
+// The stack uses all but the last 64 bytes of a block for one bond, which needs
+// about 200 with all its keys: in its default blocks of 256 bytes the last ones
+// are dropped without an error (a central then can't encrypt with the bond).
+#define BLE_SNV_BLOCK 512
 // -DARDUINOBLE_LSE: use a 32.768 kHz crystal on PC14/PC15 instead of the LSI
 #if defined(ARDUINOBLE_LSE)
 #define BLE_CLOCK_FREQUENCY (32768 / 2)
@@ -85,8 +89,7 @@ static uint32_t bleReadFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
   return 0;
 }
 
-// Writes one 256 byte page of bonding data (the stack writes a block at a time),
-// like WCH's FLASH_*_Fast() functions. While the flash is unlocked for fast
+// Writes one 256 byte page of bonding data, like WCH's FLASH_*_Fast() functions. While the flash is unlocked for fast
 // programming, instructions can't be fetched from the flash beyond the zero-wait
 // part (an illegal instruction exception): so this runs from .highcode, which the
 // linker script puts first, calls nothing and keeps interrupts off.
@@ -100,9 +103,8 @@ static uint32_t bleReadFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
 #define BLE_FLASH_SR_BSY 0x00000001
 #define BLE_FLASH_SR_WR_BSY 0x00000002
 
-__attribute__((section(".highcode"), noinline)) static uint32_t bleWriteFlash(uint32_t addr, uint32_t num,
-                                                                             uint32_t *pBuf) {
-  (void)num;
+__attribute__((section(".highcode"), noinline)) static void bleWriteFlashPage(uint32_t addr,
+                                                                             const uint32_t *pBuf) {
   // interrupts off (inline: bleChipIrqOff() is in the slow part of the flash)
   uint32_t gintenr;
   __asm__ volatile("csrrc %0, 0x800, %1" : "=r"(gintenr) : "r"(0x88));
@@ -136,6 +138,13 @@ __attribute__((section(".highcode"), noinline)) static uint32_t bleWriteFlash(ui
 
   FLASH->CTLR |= BLE_FLASH_CR_LOCK;
   __asm__ volatile("csrs 0x800, %0" : : "r"(gintenr & 0x88));
+}
+
+// num: 32-bit words, the stack writes whole blocks
+static uint32_t bleWriteFlash(uint32_t addr, uint32_t num, uint32_t *pBuf) {
+  for (uint32_t i = 0; i < num; i += 64) {
+    bleWriteFlashPage(addr + i * 4, pBuf + i);
+  }
   return 0;
 }
 
@@ -266,6 +275,7 @@ bool bleChipConfigure(bleConfig_t *cfg) {
   g_LLE_IRQLibHandlerLocation = (uint32_t)LLE_IRQLibHandler;
 
   cfg->SNVAddr = ARDUINOBLE_SNV_ADDR;
+  cfg->SNVBlock = BLE_SNV_BLOCK;
   cfg->SNVNum = ARDUINOBLE_SNV_NUM;
   cfg->readFlashCB = bleReadFlash;
   cfg->writeFlashCB = bleWriteFlash;

@@ -64,6 +64,7 @@ Left out, because this core doesn't use it:
   HCI packets.
 
 ## Extras (`#include <utility/wch/BLEWch.h>`)
+  When a peripheral has lost its bond, a new pairing follows if `BLE.setPairable()` allows it.
 
 The `BLEWch` object. Its names follow arduino-esp32's BLE library where it has
 the same function, so ESP32 sketches port with few changes:
@@ -130,8 +131,8 @@ example the timing clock: `ClockFrequency`/`ClockAccuracy` on the CH32V208,
 | `ARDUINOBLE_BUFF_MAX_LEN` | 251 | link layer packet length (ATT MTU = this - 4) |
 | `ARDUINOBLE_BUFF_NUM` | 5 | link layer buffers |
 | `ARDUINOBLE_TX_NUM_EVENT` | 1 | packets per connection event |
-| `ARDUINOBLE_SNV_ADDR` | `0x08077C00` | CH32V208: bond storage, behind the 448 KB the linker uses for code |
-| `ARDUINOBLE_SNV_NUM` | 3 | CH32V208: 256-byte blocks of bond storage |
+| `ARDUINOBLE_SNV_ADDR` | `0x08077800` | CH32V208: bond storage, behind the 448 KB the linker uses for code |
+| `ARDUINOBLE_SNV_NUM` | 3 | CH32V208: 512-byte blocks of bond storage (one per bond) |
 | `ARDUINOBLE_LSE` | off | CH32V208: sleep clock from a 32.768 kHz crystal instead of the LSI |
 | `ARDUINOBLE_NO_SECURE_CONNECTIONS` | off | legacy pairing only |
 | `ARDUINOBLE_BLE5_QUEUE` | 4 (CH32V208) | `BLEWch` BLE 5 reports waiting for `BLE.poll()` (about 270 bytes of heap each); more are dropped |

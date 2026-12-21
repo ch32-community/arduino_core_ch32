@@ -289,6 +289,7 @@ static struct {
 } bleProc;
 
 static bool blePairingDone = true;
+static bool blePairingNew = false;  // a new pairing, not the encryption with a bond
 
 static void bleProcStart(uint8_t kind, uint16_t connHandle) {
   memset(&bleProc, 0, sizeof(bleProc));
@@ -362,7 +363,9 @@ static void bleCompleteScBond(uint16_t connHandle) {
       return;
     }
   }
-  if (tmos_snv_read(devLTKNvID(index), sizeof(device), &device) == SUCCESS && bleKeySizeValid(device)) {
+  // a device LTK that is already there may be the one of an earlier bond
+  if (tmos_snv_read(devLTKNvID(index), sizeof(device), &device) == SUCCESS &&
+      memcmp(&device, &local, sizeof(local)) == 0) {
     return;
   }
   tmos_snv_write(devLTKNvID(index), sizeof(local), &local);
@@ -395,9 +398,12 @@ static BLEDevice bleNoDevice;
 
 /* ATTClass */
 
+  // a bond made in the peripheral role has no device LTK: the stack would do nothing
+  bleCompleteScBond(connHandle);
 ATTClass::ATTClass() :
   _maxMtu(23),
   _timeout(5000),
+  blePairingNew = false;
   _longWriteHandle(0x0000),
   _longWriteValue(NULL),
   _longWriteValueLength(0)
@@ -405,6 +411,7 @@ ATTClass::ATTClass() :
   for (int i = 0; i < ATT_MAX_PEERS; i++) {
     _peers[i].connectionHandle = 0xffff;
     _peers[i].role = 0x00;
+    yield();  // USB: this can take seconds
     _peers[i].addressType = 0x00;
     memset(_peers[i].address, 0x00, sizeof(_peers[i].address));
     memset(_peers[i].resolvedAddress, 0x00, sizeof(_peers[i].resolvedAddress));
@@ -993,7 +1000,15 @@ void ATTClass::handleData(uint16_t connectionHandle, uint8_t /*dlen*/, uint8_t d
     }
 
     case EVENT_PAIR_STATE:
-      if (event.state == GAPBOND_PAIRING_STATE_COMPLETE || event.state == GAPBOND_PAIRING_STATE_BONDED) {
+      // In a new pairing BONDED comes as soon as this side encrypts, before the
+      // keys are distributed and the peer accepts encrypted requests: wait for
+      // COMPLETE. With a bond only BONDED comes; if it failed (the peer lost its
+      // bond), the stack starts a new pairing when that is allowed.
+      if (event.state == GAPBOND_PAIRING_STATE_STARTED) {
+        blePairingNew = true;
+      } else if (event.state == GAPBOND_PAIRING_STATE_COMPLETE ||
+                 (event.state == GAPBOND_PAIRING_STATE_BONDED && !blePairingNew &&
+                  (event.status == SUCCESS || !bleStackPairable()))) {
         blePairingDone = true;
       }
       if (event.state == GAPBOND_PAIRING_STATE_BOND_SAVED && event.status == SUCCESS && peerIndex >= 0 &&

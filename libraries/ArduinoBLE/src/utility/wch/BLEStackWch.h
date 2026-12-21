@@ -60,6 +60,7 @@ int8_t bleStackSetTxPower(int dBm);  // returns the level set
 bool bleStackDeleteAllBonds(void);
 // pairing mode, IO capabilities and bonding of both roles, from the sketch's settings
 void bleStackApplyBondParameters(void);
+bool bleStackPairable(void);
 gapBondCBs_t *bleStackBondCallbacks(void);
 
 /* BLEChipWch_<family>.cpp: the chip */

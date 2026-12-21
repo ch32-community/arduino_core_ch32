@@ -127,6 +127,10 @@ uint32_t bleStackPasskey(void) {
   return blePasskey;
 }
 
+bool bleStackPairable(void) {
+  return blePairable != NO;
+}
+
 void bleStackApplyBondParameters(void) {
   uint8_t mode = blePairable == NO ? GAPBOND_PAIRING_MODE_NO_PAIRING : GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
   // with a display (BLE.setDisplayCode()) or a fixed passkey: passkey pairing,
@@ -145,6 +149,9 @@ void bleStackApplyBondParameters(void) {
   GAPBondMgr_SetParameter(GAPBOND_CENT_MITM_PROTECTION, sizeof(mitm), &mitm);
   GAPBondMgr_SetParameter(GAPBOND_CENT_IO_CAPABILITIES, sizeof(ioCap), &ioCap);
   GAPBondMgr_SetParameter(GAPBOND_CENT_BONDING_ENABLED, sizeof(bonding), &bonding);
+  // the peer lost its bond (e.g. it was reset): pair again if that is allowed
+  uint8_t failAction = blePairable == NO ? GAPBOND_FAIL_TERMINATE_LINK : GAPBOND_FAIL_INITIATE_PAIRING;
+  GAPBondMgr_SetParameter(GAPBOND_BOND_FAIL_ACTION, sizeof(failAction), &failAction);
   // LE Secure Connections when the peer supports it (the cryptography:
   // BLESecureConnections.cpp), else legacy pairing
 #if defined(ARDUINOBLE_NO_SECURE_CONNECTIONS)
