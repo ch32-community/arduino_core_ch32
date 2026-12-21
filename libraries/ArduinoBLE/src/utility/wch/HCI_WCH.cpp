@@ -828,7 +828,7 @@ int HCIClass::leSetAdvertiseEnable(uint8_t enable)
   }
   if (enable) {
     // the sketch's services must be in the stack before a central connects
-    if (!bleStackBusy() && !bleAttSync()) {
+    if (!bleAttSync()) {
       return -1;
     }
     // a peripheral connection: a controller doesn't advertise connectable then

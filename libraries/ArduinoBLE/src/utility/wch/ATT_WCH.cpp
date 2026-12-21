@@ -203,9 +203,11 @@ static uint8_t bleAttCall(BLEAttEvent &event, uint16_t connHandle) {
 }
 
 bool bleAttSync(void) {
-  BLEAttEvent event = {};
-  event.kind = EVENT_SYNC;
-  bleAttCall(event, BLE_WCH_NO_CONNECTION);
+  if (!bleStackBusy()) {  // else in the next HCI.poll()
+    BLEAttEvent event = {};
+    event.kind = EVENT_SYNC;
+    bleAttCall(event, BLE_WCH_NO_CONNECTION);
+  }
   return bleSyncOk;
 }
 
