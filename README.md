@@ -183,6 +183,8 @@ Reload rules
 DONE
 ```
 
+Boards that upload with **TinyUF2** (Adafruit Metro CH32V407/467 and Jaywalk) also need Python 3. On Linux the core uses your system's `python3`, so install it with your distribution's package manager if it's missing (for example `sudo apt install python3`). No extra Python packages are needed. On Windows and macOS, Boards Manager installs its own Python. Without Python 3 the build stops after linking with `exec: "python": executable file not found`. See [the UF2 notes](tools/uf2/README.md#python-dependency) for details.
+
 </details>
 
 <details>
