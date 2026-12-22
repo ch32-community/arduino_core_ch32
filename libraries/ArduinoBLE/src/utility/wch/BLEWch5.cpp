@@ -68,6 +68,8 @@ struct BLEWch5State {
   uint32_t scanStart = 0;
   uint32_t scanDuration = 0;
   bool syncCreating = false;
+  uint16_t syncHandle = 0xFFFF;  // the established sync (one at a time), 0xFFFF: none
+  uint8_t periodicDataStatus = 0;  // of the report whose handler runs
   bool syncScanDone = false;  // the scan for the sync can stop (in HCI.poll())
   BLEWchClass::ScanResultHandler scanResult;
   BLEWchClass::PeriodicSyncHandler periodicSync;
@@ -165,6 +167,12 @@ static void ble5Event(gapRoleEvent_t *event) {
     if (ble5->syncCreating) {
       GAPRole_CancelSync();
     }
+    // CancelSync() only stops a sync being created: an established train keeps
+    // delivering reports until it is terminated
+    if (ble5->syncHandle != 0xFFFF) {
+      GAPRole_TerminateSync(ble5->syncHandle);
+      ble5->syncHandle = 0xFFFF;
+    }
     ble5->scanning = false;
     ble5->syncCreating = false;
     ble5->syncScanDone = false;
@@ -208,6 +216,7 @@ static void ble5Event(gapRoleEvent_t *event) {
       }
       BLEWchAdvertisedDevice &device = queued->device;
       device._eventType = bleHciExtReportFlags(info->eventType);
+      device._dataStatus = (info->eventType & GAP_ADRPT_EXT_DATA_MASK) >> 5;
       device._addressType = info->addrType;
       memcpy(device._address, info->addr, 6);
       device._primaryPhy = info->primaryPHY;
@@ -228,6 +237,7 @@ static void ble5Event(gapRoleEvent_t *event) {
       if (info->status != SUCCESS) {
         return;
       }
+      ble5->syncHandle = info->syncHandle;
       BLEWch5Event *queued = ble5QueueAdd(EVENT_SYNC_ESTABLISHED);
       if (queued == NULL) {
         return;
@@ -250,10 +260,14 @@ static void ble5Event(gapRoleEvent_t *event) {
       queued->device._rssi = info->rssi;
       queued->device._txPower = info->txPower;
       queued->device._length = info->dataLength;
+      queued->device._dataStatus = info->dataStatus;
       memcpy(queued->device._data, info->pEvtData, info->dataLength);
       break;
     }
     case GAP_SYNC_LOST_EVENT: {
+      if (event->syncLostEvt.syncHandle == ble5->syncHandle) {
+        ble5->syncHandle = 0xFFFF;
+      }
       BLEWch5Event *queued = ble5QueueAdd(EVENT_SYNC_LOST);
       if (queued != NULL) {
         queued->syncHandle = event->syncLostEvt.syncHandle;
@@ -273,7 +287,9 @@ static void ble5Poll(void) {
     bleHciSetScanUser(HCI_SCAN_USER_SYNC, false, 0);
   }
   if (ble5->scanning && ble5->scanTimed && millis() - ble5->scanStart >= ble5->scanDuration) {
-    BLEWch.stopExtendedScan();
+    // the scan ends; what it found before goes to the handler below
+    ble5->scanning = false;
+    bleHciSetScanUser(HCI_SCAN_USER_EXTENDED, false, 0);
   }
   // a handler that polls again dispatches nothing: the event stays in its slot
   // until its handler returns (no copy on the stack, which is 1 KB on a CH58x)
@@ -281,12 +297,16 @@ static void ble5Poll(void) {
     return;
   }
   ble5->dispatching = true;
-  while (ble5->queueCount > 0) {
+  // what is queued now: a handler that waits (delay()) gets the stack to queue
+  // more, which waits for the next poll
+  uint8_t budget = ble5->queueCount;
+  while (ble5->queueCount > 0 && budget-- > 0) {
     const BLEWch5Event &event = ble5->queue[ble5->queueHead];
     const BLEWchAdvertisedDevice &device = event.device;
     switch (event.kind) {
       case EVENT_SCAN_RESULT:
-        if (ble5->scanning && ble5->scanResult) {
+        // queued only while scanning; stopping and starting a scan remove them
+        if (ble5->scanResult) {
           ble5->scanResult(device);
         }
         break;
@@ -298,6 +318,7 @@ static void ble5Poll(void) {
         break;
       case EVENT_PERIODIC_REPORT:
         if (ble5->periodicReport) {
+          ble5->periodicDataStatus = device._dataStatus;
           ble5->periodicReport(event.syncHandle, device._rssi, device._txPower, device._data, device._length);
         }
         break;
@@ -375,6 +396,10 @@ BLEPhy BLEWchAdvertisedDevice::getSecondaryPhy() const {
 
 uint8_t BLEWchAdvertisedDevice::getAdvSID() const {
   return _sid;
+}
+
+uint8_t BLEWchAdvertisedDevice::getDataStatus() const {
+  return _dataStatus;
 }
 
 uint16_t BLEWchAdvertisedDevice::getPeriodicInterval() const {
@@ -506,7 +531,8 @@ bool BLEWchClass::startExtended(uint8_t instance, uint32_t durationMs, uint8_t m
   GAP_SetParamValue(TGAP_ADV_ADVERTISING_SID, ble5->sid);
   GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, ble5->advIntervalMin);
   GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, ble5->advIntervalMax);
-  uint32_t duration = (durationMs + 9) / 10;  // n * 10 ms
+  // n * 10 ms, rounded up; 0: no limit. Divided first: durationMs + 9 can overflow.
+  uint32_t duration = durationMs / 10 + (durationMs % 10 != 0);
   GAP_SetParamValue(TGAP_ADV_ADVERTISING_DURATION, duration > 0xFFFF ? 0xFFFF : duration);
   GAP_SetParamValue(TGAP_ADV_MAX_EVENTS, maxEvents);
   return bleHciSetExtAdvertising(true);
@@ -571,6 +597,21 @@ void BLEWchClass::onExtendedScanResult(ScanResultHandler handler) {
   }
 }
 
+// the queued scan results: a new scan (other PHYs) must not get them; the first
+// event stays while its handler runs
+static void ble5DropScanResults(void) {
+  for (uint8_t i = ble5->dispatching ? 1 : 0; i < ble5->queueCount;) {
+    if (ble5->queue[(ble5->queueHead + i) % QUEUE_NUM].kind == EVENT_SCAN_RESULT) {
+      for (uint8_t j = i; j + 1 < ble5->queueCount; j++) {
+        ble5->queue[(ble5->queueHead + j) % QUEUE_NUM] = ble5->queue[(ble5->queueHead + j + 1) % QUEUE_NUM];
+      }
+      ble5->queueCount--;
+    } else {
+      i++;
+    }
+  }
+}
+
 bool BLEWchClass::startExtendedScan(uint32_t durationMs, bool scan1M, bool scanCoded, bool active) {
   if (!bleStackStarted() || ble5State() == NULL || (!scan1M && !scanCoded)) {
     return false;
@@ -578,12 +619,14 @@ bool BLEWchClass::startExtendedScan(uint32_t durationMs, bool scan1M, bool scanC
   uint8_t phys = (scan1M ? GAP_PHY_BIT_LE_1M : 0) | (scanCoded ? GAP_PHY_BIT_LE_CODED : 0);
   // the scan's other settings are ArduinoBLE's (BLE.scan()): active or passive
   HCI.leSetScanParameters(active ? 0x01 : 0x00, 0x0010, 0x0010, 0x00, 0x00);
+  ble5DropScanResults();  // of an earlier scan
   ble5->scanning = true;
   ble5->scanTimed = durationMs != 0;
   ble5->scanStart = millis();
   ble5->scanDuration = durationMs;
   if (!bleHciSetScanUser(HCI_SCAN_USER_EXTENDED, true, phys)) {
     ble5->scanning = false;
+    bleHciSetScanUser(HCI_SCAN_USER_EXTENDED, false, 0);  // else HCI.poll() would start it
     return false;
   }
   return true;
@@ -594,6 +637,7 @@ bool BLEWchClass::stopExtendedScan() {
     return true;
   }
   ble5->scanning = false;
+  ble5DropScanResults();
   return bleHciSetScanUser(HCI_SCAN_USER_EXTENDED, false, 0);
 }
 
@@ -660,11 +704,21 @@ bool BLEWchClass::cancelPeriodicSyncCreate() {
   return bleHciSetScanUser(HCI_SCAN_USER_SYNC, false, 0);
 }
 
+uint8_t BLEWchClass::periodicReportDataStatus() const {
+  return ble5 != NULL ? ble5->periodicDataStatus : 0;
+}
+
 bool BLEWchClass::terminatePeriodicSync(uint16_t syncHandle) {
   if (!bleStackStarted()) {
     return false;
   }
-  return GAPRole_TerminateSync(syncHandle) == SUCCESS;
+  if (GAPRole_TerminateSync(syncHandle) != SUCCESS) {
+    return false;
+  }
+  if (ble5 != NULL && syncHandle == ble5->syncHandle) {
+    ble5->syncHandle = 0xFFFF;
+  }
+  return true;
 }
 
 #endif  // ARDUINOBLE_WCH

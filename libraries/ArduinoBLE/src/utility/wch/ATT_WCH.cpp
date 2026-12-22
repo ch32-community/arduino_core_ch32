@@ -170,6 +170,7 @@ void bleAttConnectionDown(uint16_t connHandle) {
 enum {
   EVENT_NONE,
   EVENT_SYNC,
+  EVENT_PENDING,
   EVENT_READ,
   EVENT_WRITE,
   EVENT_GATT_MESSAGE,
@@ -202,8 +203,14 @@ static uint8_t bleAttCall(BLEAttEvent &event, uint16_t connHandle) {
   return status;
 }
 
+bool bleAttPending(void) {
+  BLEAttEvent event = {};  // GATTClass's attribute list is ATTClass's to read
+  event.kind = EVENT_PENDING;
+  return bleAttCall(event, BLE_WCH_NO_CONNECTION) != 0;
+}
+
 bool bleAttSync(void) {
-  if (!bleStackBusy()) {  // else in the next HCI.poll()
+  if (bleAttPending() && !bleStackBusy()) {  // else in the next HCI.poll() or delay()
     BLEAttEvent event = {};
     event.kind = EVENT_SYNC;
     bleAttCall(event, BLE_WCH_NO_CONNECTION);
@@ -279,6 +286,7 @@ static struct {
   uint8_t kind;
   bool done;
   bool ok;
+  bool sent;  // the request went out: an earlier, timed-out request's answer isn't ours
   uint8_t attError;
   uint16_t connHandle;
   BLERemoteDevice *device;                  // PROC_SERVICES
@@ -349,6 +357,8 @@ template <typename F> static bStatus_t bleProcSend(unsigned long timeout, F send
   }
   if (status != SUCCESS) {
     bleProc.kind = PROC_NONE;
+  } else {
+    bleProc.sent = true;
   }
   return status;
 }
@@ -636,6 +646,9 @@ void ATTClass::handleData(uint16_t connectionHandle, uint8_t /*dlen*/, uint8_t d
   }
 
   switch (event.kind) {
+    case EVENT_PENDING:
+      bleAttEvent.status = bleSyncedAttributes < GATT.attributeCount();
+      break;
     case EVENT_SYNC: {
       // registers GATTClass's new services with the stack
       unsigned int count = GATT.attributeCount();
@@ -890,17 +903,23 @@ void ATTClass::handleData(uint16_t connectionHandle, uint8_t /*dlen*/, uint8_t d
         case ATT_HANDLE_VALUE_IND: {
           // a notification or indication of a peripheral, like ArduinoBLE's handleNotifyOrInd()
           attHandleValueNoti_t* noti = &msg->msg.handleValueNoti;
+          // found first: the BLEUpdated handler may disconnect (BLE.disconnect()),
+          // which deletes the remote device with its services
+          BLERemoteCharacteristic* updated = NULL;
           if (peerIndex >= 0 && _peers[peerIndex].device != NULL) {
             BLERemoteDevice* remote = _peers[peerIndex].device;
-            for (unsigned int s = 0; s < remote->serviceCount(); s++) {
+            for (unsigned int s = 0; s < remote->serviceCount() && updated == NULL; s++) {
               BLERemoteService* service = remote->service(s);
               for (unsigned int c = 0; c < service->characteristicCount(); c++) {
-                BLERemoteCharacteristic* characteristic = service->characteristic(c);
-                if (characteristic->valueHandle() == noti->handle) {
-                  characteristic->writeValue(device, noti->pValue, noti->len);
+                if (service->characteristic(c)->valueHandle() == noti->handle) {
+                  updated = service->characteristic(c);
+                  break;
                 }
               }
             }
+          }
+          if (updated != NULL) {
+            updated->writeValue(device, noti->pValue, noti->len);
           }
           if (msg->method == ATT_HANDLE_VALUE_IND) {
             ATT_HandleValueCfm(msg->connHandle);
@@ -913,7 +932,7 @@ void ATTClass::handleData(uint16_t connectionHandle, uint8_t /*dlen*/, uint8_t d
       }
 
       // the answer to the client's procedure
-      if (bleProc.kind == PROC_NONE || bleProc.done || msg->connHandle != bleProc.connHandle) {
+      if (bleProc.kind == PROC_NONE || !bleProc.sent || bleProc.done || msg->connHandle != bleProc.connHandle) {
         return;
       }
       switch (msg->method) {
@@ -1246,15 +1265,16 @@ BLEDevice ATTClass::central()
 }
 
 // sends a notification or indication to each subscribed central; true if one got it
-static bool bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, const uint8_t* value, int length,
-                         uint16_t mtu, volatile bool* cnf) {
+// the length sent (the MTU can change while it waits), -1: not sent
+static int bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, const uint8_t* value, int length,
+                        uint16_t mtu, volatile bool* cnf) {
   gattCharCfg_t* ccc = bleCccTable(handle);
   if (ccc == NULL) {
-    return false;
+    return -1;
   }
   uint16_t cfg = GATTServApp_ReadCharCfg(connHandle, ccc);
   if (!(cfg & (opcode == ATT_HANDLE_VALUE_NOTI ? GATT_CLIENT_CFG_NOTIFY : GATT_CLIENT_CFG_INDICATE))) {
-    return false;
+    return -1;
   }
   uint16_t len = min(length, mtu - 3);
   // in a handler the stack is busy: send once, don't wait
@@ -1285,19 +1305,19 @@ static bool bleSendValue(uint16_t connHandle, uint8_t opcode, uint16_t handle, c
     }
     if (status == SUCCESS) {
       free(copy);
-      return true;  // the stack owns the buffer now
+      return len;  // the stack owns the buffer now
     }
     if (!canWait || status == bleNotConnected || !bleUp(connHandle) || millis() - start > 100) {
       if (msg.pValue != NULL) {
         GATT_bm_free((gattMsg_t*)&msg, opcode);
       }
       free(copy);
-      return false;
+      return -1;
     }
     if (msg.pValue == NULL && copy == NULL) {
       copy = (uint8_t*)malloc(len + 1);  // + 1: not NULL for an empty value
       if (copy == NULL) {
-        return false;
+        return -1;
       }
       memcpy(copy, value, len);
       value = copy;
@@ -1317,9 +1337,10 @@ int ATTClass::handleNotify(uint16_t handle, const uint8_t* value, int length)
       continue;
     }
 
-    if (bleSendValue(_peers[i].connectionHandle, ATT_HANDLE_VALUE_NOTI, handle, value, length, _peers[i].mtu,
-                     &_cnf)) {
-      sent = min(length, _peers[i].mtu - 3);
+    int n = bleSendValue(_peers[i].connectionHandle, ATT_HANDLE_VALUE_NOTI, handle, value, length,
+                         _peers[i].mtu, &_cnf);
+    if (n >= 0) {
+      sent = n;
       numNotifications++;
     }
   }
@@ -1338,10 +1359,11 @@ int ATTClass::handleInd(uint16_t handle, const uint8_t* value, int length)
     }
 
     uint16_t connHandle = _peers[i].connectionHandle;
-    if (!bleSendValue(connHandle, ATT_HANDLE_VALUE_IND, handle, value, length, _peers[i].mtu, &_cnf)) {
+    int n = bleSendValue(connHandle, ATT_HANDLE_VALUE_IND, handle, value, length, _peers[i].mtu, &_cnf);
+    if (n < 0) {
       continue;
     }
-    sent = min(length, _peers[i].mtu - 3);
+    sent = n;
     numIndications++;
 
     // like ArduinoBLE: wait for the confirmation (not inside the stack's callbacks)

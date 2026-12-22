@@ -38,6 +38,15 @@
 #ifndef ARDUINOBLE_BUFF_MAX_LEN
 #define ARDUINOBLE_BUFF_MAX_LEN 251
 #endif
+// 251: the largest link layer payload; ArduinoBLE's ATT keeps lengths in 8 bits.
+// LE Secure Connections need more than 69 (wchble.h: BufMaxLen).
+#if ARDUINOBLE_BUFF_MAX_LEN > 251
+#error "ARDUINOBLE_BUFF_MAX_LEN: at most 251"
+#elif defined(ARDUINOBLE_NO_SECURE_CONNECTIONS) && ARDUINOBLE_BUFF_MAX_LEN < 27
+#error "ARDUINOBLE_BUFF_MAX_LEN: 27 to 251"
+#elif !defined(ARDUINOBLE_NO_SECURE_CONNECTIONS) && ARDUINOBLE_BUFF_MAX_LEN < 70
+#error "ARDUINOBLE_BUFF_MAX_LEN: 70 to 251 (27 with ARDUINOBLE_NO_SECURE_CONNECTIONS)"
+#endif
 #ifndef ARDUINOBLE_BUFF_NUM
 #define ARDUINOBLE_BUFF_NUM 5
 #endif
@@ -131,7 +140,12 @@ bool bleStackPairable(void) {
   return blePairable != NO;
 }
 
+// the display callback the bond parameters were set for: BLE.setDisplayCode()
+// (ArduinoBLE's) only stores it, also after BLE.begin()
+static void (*bleBondDisplayCode)(uint32_t) = NULL;
+
 void bleStackApplyBondParameters(void) {
+  bleBondDisplayCode = HCI._displayCode;
   uint8_t mode = blePairable == NO ? GAPBOND_PAIRING_MODE_NO_PAIRING : GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
   // with a display (BLE.setDisplayCode()) or a fixed passkey: passkey pairing,
   // where this side shows the code; else Just Works. WCH's bond manager has no
@@ -169,27 +183,60 @@ void bleStackApplyBondParameters(void) {
 // they may block (the EncryptedBatteryMonitor example waits 5 s), and the stack
 // must keep running meanwhile. GAPBondMgr_PasscodeRsp() may come later (SMP
 // timeout: 30 s).
+// One request per connection: two peers can pair while a handler blocks.
+#define BLE_PENDING_PASSCODES 4
 static struct {
   uint16_t connHandle;
   uint8_t uiInputs;
   uint8_t uiOutputs;
-} blePendingPasscode = {BLE_WCH_NO_CONNECTION, 0, 0};
+} blePendingPasscode[BLE_PENDING_PASSCODES] = {
+    {BLE_WCH_NO_CONNECTION, 0, 0},
+    {BLE_WCH_NO_CONNECTION, 0, 0},
+    {BLE_WCH_NO_CONNECTION, 0, 0},
+    {BLE_WCH_NO_CONNECTION, 0, 0},
+};
 
 static void blePasscode(uint8_t *deviceAddr, uint16_t connHandle, uint8_t uiInputs, uint8_t uiOutputs) {
   (void)deviceAddr;
-  blePendingPasscode.connHandle = connHandle;
-  blePendingPasscode.uiInputs = uiInputs;
-  blePendingPasscode.uiOutputs = uiOutputs;
+  int slot = -1;
+  for (int i = 0; i < BLE_PENDING_PASSCODES; i++) {
+    if (blePendingPasscode[i].connHandle == connHandle) {
+      slot = i;  // asked again: the newer request
+      break;
+    }
+    if (slot < 0 && blePendingPasscode[i].connHandle == BLE_WCH_NO_CONNECTION) {
+      slot = i;
+    }
+  }
+  if (slot < 0) {
+    return;  // not answered: SMP times out, as with a peer that doesn't respond
+  }
+  blePendingPasscode[slot].connHandle = connHandle;
+  blePendingPasscode[slot].uiInputs = uiInputs;
+  blePendingPasscode[slot].uiOutputs = uiOutputs;
+}
+
+void bleStackBondCheck(void) {
+  if (bleStackStarted() && HCI._displayCode != bleBondDisplayCode) {
+    bleStackApplyBondParameters();
+  }
 }
 
 void bleStackPairingPoll(void) {
-  uint16_t connHandle = blePendingPasscode.connHandle;
-  if (connHandle == BLE_WCH_NO_CONNECTION) {
+  int slot = -1;
+  for (int i = 0; i < BLE_PENDING_PASSCODES; i++) {
+    if (blePendingPasscode[i].connHandle != BLE_WCH_NO_CONNECTION) {
+      slot = i;
+      break;
+    }
+  }
+  if (slot < 0) {
     return;
   }
-  blePendingPasscode.connHandle = BLE_WCH_NO_CONNECTION;
-  uint8_t uiInputs = blePendingPasscode.uiInputs;
-  uint8_t uiOutputs = blePendingPasscode.uiOutputs;
+  uint16_t connHandle = blePendingPasscode[slot].connHandle;
+  blePendingPasscode[slot].connHandle = BLE_WCH_NO_CONNECTION;
+  uint8_t uiInputs = blePendingPasscode[slot].uiInputs;
+  uint8_t uiOutputs = blePendingPasscode[slot].uiOutputs;
 
   uint8_t status = SUCCESS;
   uint32_t passkey = 0;
@@ -223,8 +270,12 @@ static void blePairState(uint16_t connHandle, uint8_t state, uint8_t status) {
   if (state == GAPBOND_PAIRING_STATE_STARTED && blePairable == NO) {
     GAP_TerminateAuth(connHandle, SMP_PAIRING_FAILED_UNSPECIFIED);
   }
-  if (state == GAPBOND_PAIRING_STATE_COMPLETE && connHandle == blePendingPasscode.connHandle) {
-    blePendingPasscode.connHandle = BLE_WCH_NO_CONNECTION;  // failed before poll() answered
+  if (state == GAPBOND_PAIRING_STATE_COMPLETE) {
+    for (int i = 0; i < BLE_PENDING_PASSCODES; i++) {
+      if (blePendingPasscode[i].connHandle == connHandle) {
+        blePendingPasscode[i].connHandle = BLE_WCH_NO_CONNECTION;  // failed before poll() answered
+      }
+    }
   }
   if (state == GAPBOND_PAIRING_STATE_COMPLETE && status == SUCCESS && blePairable == ONCE) {
     L2CAPSignaling.setPairingEnabled(NO);
@@ -336,6 +387,9 @@ void bleStackProcess(void) {
     return;
   }
   blePolling = true;
+  // on every path into the stack (HCI.poll(), delay(), the stack's own waits):
+  // a pairing request it answers now uses the current callbacks
+  bleStackBondCheck();
   TMOS_SystemProcess();
   blePolling = false;
 }
@@ -376,6 +430,7 @@ bool bleStackDeleteAllBonds(void) {
 // Only the stack turns here (nothing while it is already running); ArduinoBLE's
 // events are handled in BLE.poll(), as upstream.
 extern "C" void CH32_BLE_Delay(void) {
+  bleHciSync();  // services added since: in the stack before it answers a request
   bleStackProcess();
 }
 

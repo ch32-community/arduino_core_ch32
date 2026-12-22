@@ -216,6 +216,20 @@ static uint32_t bleRtcCounter(void) {
 static bool bleTimeInit(void) {
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_PWR | RCC_APB1Periph_BKP, ENABLE);
   PWR_BackupAccessCmd(ENABLE);
+  // The RTC clock source can only be selected once: RCC_RTCCLKConfig() ORs it in,
+  // and LSE | LSI would be HSE / 128. If an earlier program (no power loss since)
+  // selected another source, reset the backup domain first. That also clears
+  // LSEON, the RTC and the backup registers, so only then.
+#if defined(ARDUINOBLE_LSE)
+  const uint32_t rtcSource = RCC_RTCCLKSource_LSE;
+#else
+  const uint32_t rtcSource = RCC_RTCCLKSource_LSI;
+#endif
+  uint32_t selected = RCC->BDCTLR & RCC_RTCSEL;
+  if (selected != 0 && selected != rtcSource) {
+    RCC_BackupResetCmd(ENABLE);
+    RCC_BackupResetCmd(DISABLE);
+  }
 #if defined(ARDUINOBLE_LSE)
   RCC_LSEConfig(RCC_LSE_ON);
   uint32_t start = millis();

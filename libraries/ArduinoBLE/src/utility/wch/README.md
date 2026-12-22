@@ -43,12 +43,16 @@ Left out, because this core doesn't use it:
   turns it in `loop()` (via `BLE.poll()`) and inside `delay()`. Code that blocks
   for long without `delay()` (busy loops, long blocking reads) drops connections
   once it exceeds the supervision timeout.
+- The stack's timebase is the RTC: `BLE.begin()` sets up its counter (as WCH's own
+  examples do), so the RTC can't serve as a clock in the sketch.
 - `BLE` event handlers (connected, disconnected, discovered) run only from
   `BLE.poll()` (or the library's own waits), as upstream. Characteristic event
   handlers (read, written, subscribed, updated) run while the stack handles the
   request, since its answer depends on them: also inside `delay()`. They should be
   short; client calls that wait for an answer (reading or writing a remote
-  characteristic, discovery) fail in them.
+  characteristic, discovery) fail in them. A service added in one is registered
+  with the stack right after the handler (in `BLE.poll()` or `delay()`);
+  `BLE.advertise()` there starts advertising once it is.
 
 ## Differences from upstream
 
@@ -99,10 +103,10 @@ examples in `examples/WCH` are arduino-esp32's BLE 5 examples, ported.
 | `startExtended(0, durationMs, maxEvents)`, `stopExtended(0)` | extended advertising replaces `BLE.advertise()`; 0 = no limit |
 | `setPeriodicAdvInterval(0, min, max)`, `setPeriodicAdvTxPower(0, on)`, `setPeriodicAdvData(0, data)` | interval in 1.25 ms units; data also while it runs |
 | `startPeriodicAdv(0)`, `stopPeriodicAdv(0)` | after `startExtended()`, with `NonConnectable` |
-| `onExtendedScanResult(handler)` | called from `BLE.poll()` with a `BLEWchAdvertisedDevice`: `getAddress()`, `getName()`, `getRSSI()`, `getPrimaryPhy()`, `getSecondaryPhy()`, `getAdvSID()` (0xFF: legacy), `getPeriodicInterval()`, `isLegacyAdvertisement()`, `isConnectable()`, `getPayload()` ... |
+| `onExtendedScanResult(handler)` | called from `BLE.poll()` with a `BLEWchAdvertisedDevice`: `getAddress()`, `getName()`, `getRSSI()`, `getPrimaryPhy()`, `getSecondaryPhy()`, `getAdvSID()` (0xFF: legacy), `getPeriodicInterval()`, `isLegacyAdvertisement()`, `isConnectable()`, `getPayload()`, `getDataStatus()` (0: complete, 1: more reports follow, 2: truncated) ... |
 | `startExtendedScan(durationMs, scan1M, scanCoded, active)`, `stopExtendedScan()`, `isExtendedScanning()` | extended and legacy advertising; 0 = until stopped. `BLE.scan()` keeps working alongside |
 | `createPeriodicSync(device, skip, timeoutMs)`, `createPeriodicSync(address, sid, ...)` | sync to a periodic advertiser; scans by itself until the sync is established |
-| `onPeriodicSync(handler)`, `onPeriodicReport(handler)`, `onPeriodicLost(handler)` | sync established (handle, SID, address, PHY, interval), data (handle, RSSI, TX power, data, length), sync lost |
+| `onPeriodicSync(handler)`, `onPeriodicReport(handler)`, `onPeriodicLost(handler)` | sync established (handle, SID, address, PHY, interval), data (handle, RSSI, TX power, data, length; `BLEWch.periodicReportDataStatus()` in the handler: as `getDataStatus()`), sync lost. `BLE.end()` terminates the sync |
 | `cancelPeriodicSyncCreate()`, `terminatePeriodicSync(handle)` | |
 
 ArduinoBLE's own scan (`BLE.scan()`, `BLE.available()`) also lists extended
@@ -133,7 +137,7 @@ example the timing clock: `ClockFrequency`/`ClockAccuracy` on the CH32V208,
 | Macro | Default | Meaning |
 | --- | --- | --- |
 | `ARDUINOBLE_MEMHEAP_SIZE` | 8192 | heap of the stack in bytes |
-| `ARDUINOBLE_BUFF_MAX_LEN` | 251 | link layer packet length (ATT MTU = this - 4) |
+| `ARDUINOBLE_BUFF_MAX_LEN` | 251 | link layer packet length (ATT MTU = this - 4), 70 to 251; 27 to 251 with `ARDUINOBLE_NO_SECURE_CONNECTIONS` |
 | `ARDUINOBLE_BUFF_NUM` | 5 | link layer buffers |
 | `ARDUINOBLE_TX_NUM_EVENT` | 1 | packets per connection event |
 | `ARDUINOBLE_SNV_ADDR` | `0x08077800` | CH32V208: bond storage, behind the 448 KB the linker uses for code |

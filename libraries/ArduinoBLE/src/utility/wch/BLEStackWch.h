@@ -60,6 +60,8 @@ int8_t bleStackSetTxPower(int dBm);  // returns the level set
 bool bleStackDeleteAllBonds(void);
 // pairing mode, IO capabilities and bonding of both roles, from the sketch's settings
 void bleStackApplyBondParameters(void);
+// reapplies them when BLE.setDisplayCode() changed the callback
+void bleStackBondCheck(void);
 bool bleStackPairable(void);
 gapBondCBs_t *bleStackBondCallbacks(void);
 
@@ -108,12 +110,17 @@ bool bleHciSetScanUser(uint8_t user, bool on, uint8_t phys);
 // advertising with the extended advertising parameters set (BLEWch), also
 // again after a disconnection
 bool bleHciSetExtAdvertising(bool enable);
+// outside the stack: registers new services, then starts the advertising that
+// waited for them (HCI.poll(), delay())
+void bleHciSync(void);
 
 /* ATT_WCH.cpp */
 
 // registers the services that ArduinoBLE's GATT database got since the last
 // call with the stack; false if one couldn't be registered
 bool bleAttSync(void);
+// services that ArduinoBLE's GATT database got and bleAttSync() didn't register yet
+bool bleAttPending(void);
 // removes all services from the stack
 void bleAttClear(void);
 // a GATT message for the stack's task (the GATT client, MTU, confirmations)

@@ -62,7 +62,15 @@ uint16_t BLEWchClass::getMTU(const BLEDevice &peer) const {
   for (uint8_t type = 0; type <= 1; type++) {  // public, random
     uint16_t handle = ATT.connectionHandle(type, address);
     if (handle != 0xffff && BLEWchDevice(type, address) == peer) {
-      return ATT.mtu(handle);
+      // ATT keeps a peer until HCI.poll() reports the disconnection
+      uint16_t handles[4];
+      int n = bleHciConnections(handles, 4);
+      for (int i = 0; i < n; i++) {
+        if (handles[i] == handle) {
+          return ATT.mtu(handle);
+        }
+      }
+      return 0;
     }
   }
   return 0;

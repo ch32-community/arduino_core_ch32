@@ -61,6 +61,7 @@ static struct {
   uint16_t window;
 } bleScanSettings;
 
+static bool bleHciBegun = false;  // between BLE.begin() and BLE.end()
 static bool bleConnecting = false;
 
 // Only the peer's first packet proves a connection: when the peripheral misses the
@@ -80,6 +81,9 @@ static struct {
 // BLE5 (BLEWch): extended advertising instead of ArduinoBLE's, and the
 // handler of the extended advertising reports and periodic sync events
 static bool bleExtAdvertising = false;
+// BLE.advertise() in a characteristic handler, with services that the stack
+// can't register while it runs: advertising starts after they are registered
+static bool bleAdvertiseAfterSync = false;
 static void (*bleBle5Event)(gapRoleEvent_t *event) = NULL;
 static void (*bleBle5Poll)(void) = NULL;
 
@@ -151,6 +155,64 @@ static bool bleQueueDropReport(void) {
   return false;
 }
 
+// A scan response reaches GAP only right after an advertisement of the same
+// device: GAP.cpp (ArduinoBLE's) appends it to the advertising data of the
+// device, in a buffer for one of each. Without the advertisement (dropped by a
+// full queue) a second response would overrun it. The stack reports the
+// response right after the advertisement, a few entries suffice; a device that
+// isn't in them has its response dropped. Only a scannable advertisement
+// (ADV_IND, ADV_SCAN_IND) allows a response: GAP always replaces the stored data
+// for these, while a non-connectable one can go to a discover handler and leave
+// it as it is.
+#define BLE_REPORT_PEERS 8
+static struct {
+  uint8_t address[B_ADDR_LEN];
+  uint8_t addressType;
+  bool advertised;  // the last report that reached GAP was a scannable advertisement
+} bleReportPeers[BLE_REPORT_PEERS];
+static uint8_t bleReportPeerNext = 0;
+
+static bool bleReportPass(uint8_t type, uint8_t addressType, const uint8_t address[B_ADDR_LEN]) {
+  int found = -1;
+  for (int i = 0; i < BLE_REPORT_PEERS; i++) {
+    if (bleReportPeers[i].addressType == addressType &&
+        memcmp(bleReportPeers[i].address, address, B_ADDR_LEN) == 0) {
+      found = i;
+      break;
+    }
+  }
+  if (type == 0x04) {  // SCAN_RSP
+    if (found < 0 || !bleReportPeers[found].advertised) {
+      return false;
+    }
+    bleReportPeers[found].advertised = false;
+    return true;
+  }
+  bool scannable = type == 0x00 || type == 0x02;  // ADV_IND, ADV_SCAN_IND
+  if (found < 0) {
+    if (!scannable) {
+      return true;
+    }
+    found = bleReportPeerNext;
+    bleReportPeerNext = (bleReportPeerNext + 1) % BLE_REPORT_PEERS;
+    bleReportPeers[found].addressType = addressType;
+    memcpy(bleReportPeers[found].address, address, B_ADDR_LEN);
+  }
+  bleReportPeers[found].advertised = scannable;
+  return true;
+}
+
+// all advertising reports; link events stay for poll()
+static void bleQueueDropReports(void) {
+  for (uint8_t i = 0; i < bleQueueCount;) {
+    if (bleQueue[(bleQueueHead + i) % QUEUE_NUM].kind == EVENT_ADVERTISING_REPORT) {
+      bleQueueRemove(i);
+    } else {
+      i++;
+    }
+  }
+}
+
 // takes the link up event of a connection as central out of the queue; false if it
 // was reported already. BLE_WCH_NO_CONNECTION: of any.
 static bool bleQueueTakeLinkUp(uint16_t *handle) {
@@ -172,12 +234,34 @@ static bool bleQueueHeld(const BLEHciEvent *event) {
          millis() - event->time < event->interval * 7u * 5 / 4 + 5;  // 1.25 ms
 }
 
+// makes room for a link event: without a connection that came up and went down
+// again since the last poll(), which ATT never saw. The queue then holds at most
+// a link down for each connection that ATT knows and a link up for each one
+// that is up: four.
+static bool bleQueueDropLinkPair(void) {
+  for (uint8_t i = 0; i < bleQueueCount; i++) {
+    const BLEHciEvent *up = &bleQueue[(bleQueueHead + i) % QUEUE_NUM];
+    if (up->kind != EVENT_LINK_UP) {
+      continue;
+    }
+    for (uint8_t j = i + 1; j < bleQueueCount; j++) {
+      const BLEHciEvent *down = &bleQueue[(bleQueueHead + j) % QUEUE_NUM];
+      if (down->kind == EVENT_LINK_DOWN && down->handle == up->handle) {
+        bleQueueRemove(j);
+        bleQueueRemove(i);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 static BLEHciEvent *bleQueueAdd(uint8_t kind) {
   // advertising reports keep room for the connection events, which must not get
-  // lost. Those are few: two connections, and advertising and connecting go on
-  // only after poll().
+  // lost
   if (kind == EVENT_ADVERTISING_REPORT ? bleQueueCount >= QUEUE_NUM - 2
-                                       : bleQueueCount >= QUEUE_NUM && !bleQueueDropReport()) {
+                                       : bleQueueCount >= QUEUE_NUM && !bleQueueDropReport() &&
+                                           !bleQueueDropLinkPair()) {
     return NULL;
   }
   BLEHciEvent *event = &bleQueue[(bleQueueHead + bleQueueCount) % QUEUE_NUM];
@@ -273,6 +357,10 @@ static void bleLinkEstablished(gapEstLinkReqEvent_t *event) {
   }
   if (event->hdr.status != SUCCESS || bleConnectionIndex(event->connectionHandle) >= 0) {
     return;  // a cancelled connection attempt, or the other role's callback
+  }
+  if (!bleHciBegun) {
+    GAPRole_TerminateLink(event->connectionHandle);  // an attempt that outlived BLE.end()
+    return;
   }
   int index = bleConnectionIndex(BLE_WCH_NO_CONNECTION);
   if (index < 0) {
@@ -516,9 +604,6 @@ void bleHciStartDevice(void) {
   GAPRole_CentralStartDevice(bleStackTaskId(), bleStackBondCallbacks(), &bleCentralCallbacks);
 }
 
-// between BLE.begin() and BLE.end()
-static bool bleHciBegun = false;
-
 bool bleHciBegunState(void) {
   return bleHciBegun;
 }
@@ -589,8 +674,9 @@ int HCIClass::begin()
   if (!bleStackBegin()) {
     return 0;
   }
-  bleQueueHead = 0;
-  bleQueueCount = 0;
+  // end() terminated the links, but their events can still be queued: keep the
+  // link events for poll(), so ATT and L2CAP don't keep peers whose link is gone
+  bleQueueDropReports();
   bleConnect.again = false;
   bleConnecting = false;
   // GATT.begin() follows: a new attribute list
@@ -602,19 +688,31 @@ int HCIClass::begin()
 void HCIClass::end()
 {
   // the stack can't be stopped: what ArduinoBLE set up ends
+  if (bleStackStarted()) {
+    // GATT.end() deleted the attributes: remove them from the stack first, as
+    // stopping advertising and scanning below runs the stack
+    bleAttClear();
+  }
+  // GAP's advertising flag outlives end() (GAP.cpp is ArduinoBLE's): poll() would
+  // advertise again on a link-down event after the next begin()
+  if (GAP.advertising()) {
+    GAP.stopAdvertise();
+  }
+  // its scan state too: a queued report would still reach BLEDiscovered
+  GAP.stopScan();
+  bleQueueDropReports();
   bleHciBegun = false;
   bleScanWanted = false;
   bleScanUsers = 0;
   bleExtAdvertising = false;
+  bleAdvertiseAfterSync = false;
   if (bleBle5Event != NULL) {
     bleBle5Event(NULL);  // BLEWch's scan and sync end too
   }
   if (bleStackStarted()) {
-    // GATT.end() deleted the attributes: remove them from the stack too, before
-    // it runs again
-    bleAttClear();
     bleSetAdvertising(false);
     bleScanHalt();
+    leCancelConn();  // a pending connection attempt ends: connect() fails
     for (int i = 0; i < CONN_NUM; i++) {
       if (bleConnections[i].handle != BLE_WCH_NO_CONNECTION) {
         GAPRole_TerminateLink(bleConnections[i].handle);
@@ -636,9 +734,7 @@ void HCIClass::poll(unsigned long timeout)
     for (int i = 0; i < 8; i++) {
       bleStackProcess();
     }
-    if (bleStackStarted() && !bleStackBusy()) {
-      bleAttSync();
-    }
+    bleHciSync();
     // ArduinoBLE's calls wait in poll() (connect(), discoverAttributes(), reads):
     // the core's background work, such as TinyUSB's Serial, runs in yield()
     if (!bleStackBusy()) {
@@ -663,7 +759,7 @@ void HCIClass::poll(unsigned long timeout)
     }
 
     // a scan goes on after a connection attempt
-    if (bleConnect.again && !bleStackBusy()) {
+    if (bleConnect.again && bleHciBegun && !bleStackBusy()) {
       bleConnect.again = false;
       bleScanHalt();  // it went on when the link came up
       if (GAPRole_CentralEstablishLink(FALSE, FALSE, bleConnect.addressType, bleConnect.address) != SUCCESS) {
@@ -679,7 +775,10 @@ void HCIClass::poll(unsigned long timeout)
       bleBle5Poll();  // BLEWch's BLE5 events
     }
 
-    while (bleQueueCount > 0 && !bleQueueHeld(&bleQueue[bleQueueHead])) {
+    // what is queued now: a handler that waits (delay()) gets the stack to queue
+    // more, which waits for the next poll
+    uint8_t budget = bleQueueCount;
+    while (bleQueueCount > 0 && budget-- > 0 && !bleQueueHeld(&bleQueue[bleQueueHead])) {
       // copied out first: a handler may poll again
       BLEHciEvent event = bleQueue[bleQueueHead];
       bleQueueHead = (bleQueueHead + 1) % QUEUE_NUM;
@@ -687,8 +786,10 @@ void HCIClass::poll(unsigned long timeout)
 
       switch (event.kind) {
         case EVENT_ADVERTISING_REPORT:
-          GAP.handleLeAdvertisingReport(event.type, event.addressType, event.address, event.length, event.data,
-                                        event.rssi);
+          if (bleReportPass(event.type, event.addressType, event.address)) {
+            GAP.handleLeAdvertisingReport(event.type, event.addressType, event.address, event.length,
+                                          event.data, event.rssi);
+          }
           break;
         case EVENT_LINK_UP:
           ATT.addConnection(event.handle, event.type, event.addressType, event.address, event.interval,
@@ -825,15 +926,31 @@ int HCIClass::leSetScanResponseData(uint8_t length, uint8_t data[])
   return GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, length, data) == SUCCESS ? 0 : -1;
 }
 
+void bleHciSync(void) {
+  if (!bleStackStarted() || bleStackBusy()) {
+    return;
+  }
+  bleAttSync();
+  if (bleAdvertiseAfterSync) {
+    HCI.leSetAdvertiseEnable(0x01);  // refuses if a registration failed
+  }
+}
+
 int HCIClass::leSetAdvertiseEnable(uint8_t enable)
 {
   if (!bleStackStarted()) {
     return -1;
   }
+  bleAdvertiseAfterSync = false;
   if (enable) {
     // the sketch's services must be in the stack before a central connects
     if (!bleAttSync()) {
       return -1;
+    }
+    if (bleAttPending()) {
+      // in a handler: the stack runs and can't register them now
+      bleAdvertiseAfterSync = true;
+      return 0;
     }
     // a peripheral connection: a controller doesn't advertise connectable then
     for (int i = 0; i < CONN_NUM; i++) {

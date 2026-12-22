@@ -61,6 +61,9 @@ public:
   bool isScanResponse() const;
   const uint8_t *getPayload() const;  // the advertising data
   size_t getPayloadLength() const;
+  // 0: complete; 1: incomplete, more reports with the rest follow; 2: incomplete,
+  // truncated (as in HCI's LE Extended Advertising Report)
+  uint8_t getDataStatus() const;
 
   // internal
   uint8_t _address[6];
@@ -73,6 +76,7 @@ public:
   int8_t _rssi;
   uint16_t _periodicInterval;
   uint8_t _length;
+  uint8_t _dataStatus;
   uint8_t _data[255];
 };
 
@@ -161,6 +165,8 @@ public:
   using PeriodicLostHandler = std::function<void(uint16_t syncHandle)>;
   void onPeriodicSync(PeriodicSyncHandler handler);
   void onPeriodicReport(PeriodicReportHandler handler);
+  // in onPeriodicReport(): the report's data status, as getDataStatus() above
+  uint8_t periodicReportDataStatus() const;
   void onPeriodicLost(PeriodicLostHandler handler);
   // scans until the sync is there (onPeriodicSync()); timeoutMs: the sync is
   // lost after that long without a packet
