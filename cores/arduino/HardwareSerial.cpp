@@ -37,16 +37,23 @@ extern "C" {
 #endif
 
 static inline __attribute__((always_inline)) void uart_rx_isr(USART_TypeDef *uart, HardwareSerial *obj) {
-  if (USART_GetITStatus(uart, USART_IT_RXNE) != RESET) {
-    USART_ClearITPendingBit(uart, USART_IT_RXNE);
-    
-    unsigned char c = USART_ReceiveData(uart);
-    rx_buffer_index_t next_head = (obj->_rx_buffer_head + 1) % SERIAL_RX_BUFFER_SIZE;
+  // RXNEIE raises this interrupt for RXNE and for an overrun (ORE). Reading
+  // STATR and then DATAR clears both (openwch ddc1f61). Clearing RXNE through
+  // STATR instead could leave ORE set with RXNE clear, and the interrupt would
+  // then re-enter forever without reading DATAR.
+  uint32_t status = uart->STATR;
+  if ((status & (USART_FLAG_RXNE | USART_FLAG_ORE)) == 0) {
+    return;
+  }
+  unsigned char c = (unsigned char)uart->DATAR;
+  if ((status & USART_FLAG_RXNE) == 0) {
+    return;   // overrun only: DATAR held a byte that was already read
+  }
+  rx_buffer_index_t next_head = (obj->_rx_buffer_head + 1) % SERIAL_RX_BUFFER_SIZE;
 
-    if (next_head != obj->_rx_buffer_tail) {
-      obj->_rx_buffer[obj->_rx_buffer_head] = c;
-      obj->_rx_buffer_head = next_head;
-    }
+  if (next_head != obj->_rx_buffer_tail) {
+    obj->_rx_buffer[obj->_rx_buffer_head] = c;
+    obj->_rx_buffer_head = next_head;
   }
 }
 
