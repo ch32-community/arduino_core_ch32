@@ -1,7 +1,6 @@
 # Adafruit Metro CH32V407 / CH32V467
 
-These variants target the rev A PCB with a separate Ethernet transformer and
-RJ45 jack. Both use the same pin numbering and a 25 MHz crystal. CPU and bus
+The Metro CH32V407 and CH32V467 use a 25 MHz crystal. CPU and bus
 clocks default to 100 MHz. The **Clock select** menu also offers 200 MHz.
 Both options retain the 200 MHz system PLL.
 
@@ -10,14 +9,23 @@ In the Arduino IDE, choose **Board > CH32V4x7**, then choose
 match the fitted chip. **Clock Select** and **Upload method > TinyUF2 (USB drive)**
 are shared by both variants.
 
-| Arduino pins | MCU pins, in the same order |
-| --- | --- |
-| D0–D7 | PB7, PB6, PB8, PB9, PC0, PC1, PC2, PC3 |
-| D8–D13 | PA0, PA1, PA2, PA8, PA9, PB12 |
-| A0–A5 | PA4, PA3, PB0, PB1, PC4, PC5 |
-| SDA, SCL | PB11, PB10 |
-| MOSI, MISO, SCK | PA7, PA6, PA5 |
-| NeoPixel, USER button | PC14, PC15 |
+| Arduino pins | Metro CH32V407 Rev C | Metro CH32V467 |
+| --- | --- | --- |
+| D0–D7 | PB7, PB6, PB10, PB11, PC0, PC1, PC2, PC3 | PB7, PB6, PB8, PB9, PC0, PC1, PC2, PC3 |
+| D8–D13 | PA0, PA1, PA2, PA8, PA9, PA15 | PA0, PA1, PA2, PA8, PA9, PB12 |
+| A0–A5 | PA4, PA3, PB1, PB0, PC4, PC5 | PA4, PA3, PB0, PB1, PC4, PC5 |
+| A6–A9 (D4–D7) | PC0, PC1, PC2, PC3 | — |
+| A10–A12 (D8–D10) | PA0, PA1, PA2 | — |
+| A13–A15 (SCK, MISO, MOSI) | PA5, PA6, PA7 | — |
+| SDA, SCL | PB9, PB8 | PB11, PB10 |
+| MOSI, MISO, SCK | PA7, PA6, PA5 | PA7, PA6, PA5 |
+| NeoPixel, USER button | PC14, PC15 | PC14, PC15 |
+| Flash CS, SD detect | PB12, PC13 | PA15, PA10 |
+| VBUS sense | PB13 | — |
+
+On the Metro CH32V407, use the analog name for each shared pin. For example,
+`analogRead(A6)` samples D4, while `analogRead(4)` samples A4. Use A13–A15
+only when SPI is idle and no attached device is driving those pins.
 
 `Serial` / `SerialUSB` is USB CDC; `Serial1` uses D0 RX and D1 TX.
 
@@ -44,7 +52,18 @@ output. To release SCK before `SPI.begin()`, call `pinMode(PIN_DAC1, INPUT)`.
 
 The USER button is active low. Pin remapping is selected
 through the variant's peripheral tables; the header UART uses USART1's PB6/PB7
-remap. `Wire` uses the I3C hardware controller in legacy I2C mode on PB10/PB11.
+remap.
+
+## Metro CH32V407 I2C
+
+`Wire` uses hardware I2C1 on the STEMMA QT port and the SDA/SCL header.
+It supports address probes and write-then-read transfers with a repeated
+START at both CPU clocks. Use external pull-ups to 3.3 V. D2 and D3 are
+independent GPIOs. This variant does not define `Wire1`.
+
+## Metro CH32V467 I2C
+
+`Wire` uses the I3C hardware controller in legacy I2C mode on PB10/PB11.
 External I2C pull-ups are required; controller mode only. The default is the
 400 kHz setting at 100 MHz HCLK; other clock settings are currently rejected.
 Select **100 MHz (hardware I2C)** to use `Wire`. At the 200 MHz CPU setting,
@@ -70,7 +89,7 @@ These pins are independent of the labeled SDA/SCL connector and cannot
 simultaneously be used as GPIO/PWM.
 Use `Wire1.onReceive(callback)`, `Wire1.onRequest(callback)`, and
 `Wire1.begin(address)`; the `Wire` / `i2cMinimalSlave` example selects `Wire1`
-automatically on these boards.
+automatically on this board.
 
 The target supports seven-bit addresses from `0x08` through `0x77`, repeated
 START, and address-only probes. Clock stretching must remain enabled (the
@@ -108,15 +127,11 @@ file not found` error comes from UF2 conversion after linking.
 
 For initial installation or recovery:
 
-1. Download the bootloader for the chip fitted to the board:
-   [Metro CH32V407](https://github.com/adafruit/tinyuf2/actions/runs/43249115554/artifacts/13957828280)
-   or [Metro CH32V467](https://github.com/adafruit/tinyuf2/actions/runs/43249115554/artifacts/13957853111).
-   These are official TinyUF2 `master` build artifacts at `d4a8530`; GitHub sign-in
-   is required. Extract `tinyuf2.hex` from the matching ZIP. If the artifacts
-   have expired, use a newer matching artifact from the
+1. Download the matching `metro_ch32v407` or `metro_ch32v467` artifact from the
    [TinyUF2 Build workflow](https://github.com/adafruit/tinyuf2/actions/workflows/build.yml?query=branch%3Amaster),
    or follow the [CH32V4x7 build instructions](https://github.com/adafruit/tinyuf2/tree/master/ports/ch32v4x7#build-and-initial-installation)
-   with `BOARD=metro_ch32v407` or `BOARD=metro_ch32v467`.
+   with `BOARD=metro_ch32v407` or `BOARD=metro_ch32v467`. GitHub requires sign-in
+   for artifact downloads. Extract `tinyuf2.hex` from the ZIP.
 2. Power the Metro from USB. Connect a CH32V4x7-compatible WCH single-wire debug
    (SWIO) probe: SWIO to PA13, reset to NRST, and ground to GND. Use 3.3 V signal
    levels; do not connect a second power output from the probe. A standard ARM
@@ -127,8 +142,8 @@ For initial installation or recovery:
    change option bytes/write protection. The bootloader occupies the first
    32 KiB; use the addresses encoded in the HEX file.
 4. Disconnect the probe and reset the Metro. Double-tap RESET within 500 ms and
-   check that the `METRO407` or `METRO467` USB drive appears. Application uploads
-   can now use the USB procedure below.
+   check that the `METRO407` or `METRO467` USB drive appears. On the CH32V407,
+   verify that `INFO_UF2.TXT` reports `Metro-CH32V407-RevC`.
 
 Sketches start at flash address `0x8000`, preserving the bootloader's first
 32 KiB. The two variants use the CH32V4x7 UF2 family ID `0x7b8c32a7`.
