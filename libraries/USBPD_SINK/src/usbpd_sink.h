@@ -144,7 +144,10 @@ typedef enum
 // #define REQUEST_15v  15u
 // #define REQUEST_20v  20u
 
-typedef struct 
+// A Source_Capabilities message carries at most 7 PDOs (3-bit object count)
+#define USBPD_MAX_SOURCE_CAPABILITIES 7
+
+typedef struct
 {
     uint16_t Current;
     uint16_t Voltage;
