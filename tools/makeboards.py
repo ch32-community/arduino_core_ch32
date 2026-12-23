@@ -148,8 +148,12 @@ board_list = {
         'pnums': {
             # CH32V203R-EVT-R1 CH32V203C8T6
             'CH32V203RB': {'label': 'CH32V203RB LQFP64 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8'},
-            # CH32V208W-R0 evaluation board
-            'CH32V208WB': {'label': 'CH32V208WBU6 QFN68 EVT', 'flash': 131072, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8W'},
+            # CH32V208W-R0 evaluation board. Flash: 448 KB like WCH's BLE projects (the BLE
+            # stack alone is ~144 KB); code past the 128 KB zero-wait area runs slower.
+            # WCH's OpenOCD only programs the 160 KB the chip reports (ESIG) unless
+            # "wch_riscv unfreeze" follows init; past that, the verify fails.
+            'CH32V208WB': {'label': 'CH32V208WBU6 QFN68 EVT', 'flash': 458752, 'ram': 65536, 'mcu': 'QingKe-V4C', 'chip': 'CH32V20x_D8W',
+                           'openocd_flags': '-c "wch_riscv unfreeze"'},
             'CH32V203G8': {'label': 'CH32V203G8 QSOP28', 'flash': 65536, 'ram': 20480, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
             'CH32V203G6': {'label': 'CH32V203G6 QFN28', 'flash': 32768, 'ram': 10240, 'mcu': 'QingKe-V4B', 'chip': 'CH32V20x_D6'},
             # CH32V203C8T6-EVT-R0 LQFP48
@@ -272,6 +276,8 @@ def pnum(name, s):
         ]
         if 'ldscript' in p:
             lines.append(f'{menu}.build.ldscript={p["ldscript"]}')
+        if 'openocd_flags' in p:
+            lines.append(f'{menu}.upload.openocd_flags={p["openocd_flags"]}')
         if 'peripherals' in s:
             lines.append(f'{menu}.build.spi_default=' + ('-DSPI_MODULE_ENABLED' if p.get('spi') else ''))
         blocks.append('\n'.join(lines))

@@ -34,6 +34,12 @@ uint32_t micros(void)
   return getCurrentMicros();
 }
 
+#if defined(CH32V20x_D8W)
+// ArduinoBLE (WCH's stack): the link layer runs in the stack's task loop, which
+// must keep turning while the sketch waits
+void CH32_BLE_Delay(void) __attribute__((weak));
+#endif
+
 void delay(uint32_t ms)
 {
   // Count whole milliseconds in micros(), as the AVR core does: counting
@@ -42,6 +48,11 @@ void delay(uint32_t ms)
     uint32_t start = getCurrentMicros();
     do {
       yield();
+#if defined(CH32V20x_D8W)
+      if (CH32_BLE_Delay) {
+        CH32_BLE_Delay();
+      }
+#endif
       while (ms > 0 && (getCurrentMicros() - start) >= 1000) {
         ms--;
         start += 1000;

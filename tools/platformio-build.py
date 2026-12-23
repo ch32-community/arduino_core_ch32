@@ -151,7 +151,7 @@ env.Append(
 )
 # Use exact same size regexes as the real core
 env.Replace(
-    SIZEPROGREGEX=r"^(?:\.text|\.data|\.rodata)\s+([0-9]+).*",
+    SIZEPROGREGEXP=r"^(?:\.text|\.data|\.rodata|\.highcode)\s+([0-9]+).*",
     # excludes stack
     SIZEDATAREGEXP=r"^(?:\.data|\.bss|\.noinit)\s+(\d+).*",
 )

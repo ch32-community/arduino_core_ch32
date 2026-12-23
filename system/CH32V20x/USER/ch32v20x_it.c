@@ -13,8 +13,10 @@
 
 void NMI_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void HardFault_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
-void Ecall_U_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
-void Ecall_M_Mode_Handler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+/* weak: on the CH32V208, WCH's BLE library (ArduinoBLE) brings its own ecall
+   handlers, which switch back from its LLE interrupt (ble_task_scheduler.S) */
+void Ecall_U_Mode_Handler(void) __attribute__((weak, interrupt("WCH-Interrupt-fast")));
+void Ecall_M_Mode_Handler(void) __attribute__((weak, interrupt("WCH-Interrupt-fast")));
 
 /*********************************************************************
  * @fn      NMI_Handler

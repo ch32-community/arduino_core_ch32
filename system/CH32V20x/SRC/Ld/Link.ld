@@ -52,6 +52,16 @@ SECTIONS
 	  . = ALIGN(64);
   } >FLASH AT>FLASH
 
+	/* time-critical code (WCH's BLE library on the CH32V208): first in flash,
+	   so it is in the zero-wait area also when the code is larger than it */
+	.highcode :
+	{
+		. = ALIGN(4);
+		*(.highcode);
+		*(.highcode.*);
+		. = ALIGN(4);
+	} >FLASH AT>FLASH
+
 	.text :
 	{
 		. = ALIGN(4);

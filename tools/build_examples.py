@@ -40,7 +40,7 @@ all_boards = [
     # One board per CH32V20x device class (startup file, IRQ numbers, clocks)
     ['CH32V20x-CH32V203C8', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203C8', 'CH32V20x'],  # D6
     ['CH32V20x-CH32V203RB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V203RB', 'CH32V20x'],  # D8
-    ['CH32V20x-CH32V208WB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V208WB', 'CH32V20x'],  # D8W
+    ['CH32V20x-CH32V208WB', 'local:ch32v:CH32V20x_EVT:pnum=CH32V208WB,clock=144MHz_HSE', 'CH32V20x'],  # D8W; HSE: the BLE stack needs the 32 MHz crystal
     # One build per CH32V30x device class. No board builds as D8 (V303/V305),
     # so the V307 is also built with build.chip=CH32V30x, which selects D8.
     ['CH32V30x-CH32V307VCT6', 'local:ch32v:CH32V30x_EVT:pnum=CH32V307VCT6', 'CH32V30x'],  # D8C
