@@ -1,0 +1,11 @@
+# This file help to add generic board entry.
+
+
+
+# CH32V305FBP6
+CH32V30x_EVT.menu.pnum.CH32V305FBP6=CH32V305FBP6 EVT (CH32V305F-R0)
+CH32V30x_EVT.menu.pnum.CH32V305FBP6.upload.maximum_size=131072
+CH32V30x_EVT.menu.pnum.CH32V305FBP6.upload.maximum_data_size=32768
+CH32V30x_EVT.menu.pnum.CH32V305FBP6.build.board=CH32V305FBP6
+CH32V30x_EVT.menu.pnum.CH32V305FBP6.build.product_line=CH32V305
+CH32V30x_EVT.menu.pnum.CH32V305FBP6.build.variant=CH32V30x/CH32V305FBP6

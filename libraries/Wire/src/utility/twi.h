@@ -83,6 +83,15 @@ typedef struct _I2C_HandleTypeDef
 
 typedef struct i2c_s i2c_t;
 
+#if OPT_I2C_SLAVE
+enum {
+  I2C_TARGET_IDLE,
+  I2C_TARGET_RECEIVING,
+  I2C_TARGET_FILLING_REPLY,
+  I2C_TARGET_TRANSMITTING
+};
+#endif
+
 struct i2c_s {
   /*  The 1st 2 members I2CName i2c
      *  and I2C_HandleTypeDef handle should
@@ -103,7 +112,9 @@ struct i2c_s {
   volatile uint8_t i2cTxRxBuffer[I2C_TXRX_BUFFER_SIZE];
   volatile uint8_t i2cTxRxBufferSize;
 #if OPT_I2C_SLAVE
+  void (*prepareRx)(i2c_t *);
   volatile uint8_t slaveMode;
+  volatile uint8_t slaveTxIndex;
 #endif // #if OPT_I2C_SLAVE  
   uint8_t isMaster;
   uint8_t generalCall;
@@ -145,9 +156,10 @@ void i2c_attachSlaveTxEvent(i2c_t *obj, void (*function)(i2c_t *));
 // MMOLE 240320: was this method private?
 i2c_t *get_i2c_obj(I2C_HandleTypeDef *);
 
-// MMOLE 240323: call this to process slave data transfers
-//void i2c_slave_process(i2c_t *obj);
-
+#if OPT_I2C_SLAVE
+void i2c_target_event(i2c_t *obj);
+void i2c_target_error(i2c_t *obj);
+#endif
 
 #ifdef __cplusplus
 }

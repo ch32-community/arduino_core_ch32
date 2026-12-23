@@ -173,6 +173,8 @@ board_list = {
         'pnums': {
             # EVT board
             'CH32V307VCT6': {'label': 'CH32V307VCT6 EVT', 'flash': 262144, 'ram': 65536, 'mcu': 'QingKe-V4F', 'chip': 'CH32V30x_C'},
+            # CH32V305F-R0 EVT board, CH32V305FBP6 (TSSOP20): the D8C class like the V307, USART1/USART3 only
+            'CH32V305FBP6': {'label': 'CH32V305FBP6 EVT (CH32V305F-R0)', 'flash': 131072, 'ram': 32768, 'mcu': 'QingKe-V4F', 'chip': 'CH32V30x_C'},
         },
         'serial': uarts(8, {6: 'V303/V307', 7: 'V303/V307', 8: 'V303/V307'}),
         'usb': ['tinyusb_usbhs', 'tinyusb_usbfs'],

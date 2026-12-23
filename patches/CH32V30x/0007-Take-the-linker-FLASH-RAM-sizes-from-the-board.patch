@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Community-PIO-CH32V <noreply@github.com>
+Date: Mon, 21 Dec 2026 11:20:37 -0600
+Subject: [PATCH] Take the linker FLASH/RAM sizes from the board
+
+Link.ld hardcoded 256K flash and 64K RAM. platform.txt already passes the
+board's sizes as --defsym=__FLASH_SIZE/__RAM_SIZE, so use those when they
+are defined and keep the old sizes otherwise. Needed for parts with less
+memory, such as the CH32V305FBP6 and the CH32V303CBT6 (128K/32K).
+
+diff --git a/system/CH32V30x/SRC/Ld/Link.ld b/system/CH32V30x/SRC/Ld/Link.ld
+index 8f2111d..839d7b6 100644
+--- a/system/CH32V30x/SRC/Ld/Link.ld
++++ b/system/CH32V30x/SRC/Ld/Link.ld
+@@ -1,5 +1,10 @@
+ ENTRY( _start )
+ 
++/* FLASH/RAM come from upload.maximum_size / maximum_data_size (platform.txt --defsym),
++   so one script serves the 256K/64K V307 and the 128K/32K V305FB and V303CB;
++   the defaults below keep the old sizes */
++__flash_size = DEFINED(__FLASH_SIZE) ? __FLASH_SIZE : 256K;
++__ram_size = DEFINED(__RAM_SIZE) ? __RAM_SIZE : 64K;
+ __stack_size = 2048;
+ 
+ PROVIDE( _stack_size = __stack_size );
+@@ -23,8 +28,8 @@ MEMORY
+    FLASH-256K + RAM-64K  
+    FLASH-288K + RAM-32K  
+ */
+-	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 256K
+-	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 64K
++	FLASH (rx) : ORIGIN = 0x00000000, LENGTH = __flash_size
++	RAM (xrw) : ORIGIN = 0x20000000, LENGTH = __ram_size
+ }
+ 
+ 

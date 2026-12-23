@@ -1,5 +1,25 @@
 # Wire
 
+## Hardware I2C
+
+Each I2C peripheral has one owner. Share a `TwoWire` instance by reference.
+Calling `begin()` on another instance for the same peripheral leaves the
+owner running. Call `end()` on the owner before starting the other instance.
+Reinitializing an instance releases its old buffers and bus first.
+
+For combined register reads, `requestFrom()` returns zero and clears the
+available byte count if the register write fails.
+
+In peripheral mode, a nonempty write followed by a repeated START and read
+calls `onReceive` before `onRequest` if the receive buffer is available.
+Consume all bytes in `onReceive`. Leaving unread bytes drops the next incoming
+message. An address-only write has no data to deliver, so a following read
+calls only `onRequest`. Queue the reply there. Both callbacks run in interrupt
+context.
+Each direction is limited to `I2C_TXRX_BUFFER_SIZE` bytes (32 by default).
+Excess incoming bytes are discarded, writes that exceed the remaining
+reply space return zero, and extra reads return `0xff`.
+
 ## CH32V407 / CH32V467 I3C controller
 
 Boards can select `WIRE_I3C` to use the I3C peripheral

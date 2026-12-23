@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Community-PIO-CH32V <noreply@github.com>
+Date: Tue, 22 Dec 2026 12:11:17 +0100
+Subject: [PATCH] CH32L10x: construct global C++ objects at startup
+
+The CH32L10x startup was the only one without the __libc_init_array call
+(and the atexit registration of __libc_fini_array) that every other
+series has before SystemInit. Global objects were never constructed: on
+a CH32L103C8T6, the first Serial.print() called through Serial's zero
+vtable pointer, jumped to address 0 in user mode and ended in the
+HardFault handler (illegal instruction: the reset code's csrw 0xbc0).
+
+diff --git a/system/CH32L10x/SRC/Startup/startup_ch32l103.S b/system/CH32L10x/SRC/Startup/startup_ch32l103.S
+index 51828f8..668afcb 100644
+--- a/system/CH32L10x/SRC/Startup/startup_ch32l103.S
++++ b/system/CH32L10x/SRC/Startup/startup_ch32l103.S
+@@ -266,6 +266,10 @@ handle_reset:
+     ori t0, t0, 3           
+ 	csrw mtvec, t0
+ 
++    la a0, __libc_fini_array
++    call atexit
++    call __libc_init_array
++
+     jal  SystemInit
+ 	la t0, main
+ 	csrw mepc, t0

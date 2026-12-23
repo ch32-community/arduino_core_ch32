@@ -189,6 +189,10 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       GPIO_PinRemapConfig(GPIO_Remap_I2C1,DISABLE);
       break;
     case AFIO_Remap_USART1_ENABLE:
+      // USART1 has two remap bits, RM (PCFR1) and RM1 (PCFR2): 00 = PA9/PA10,
+      // 01 = PB6/PB7, 10 = PB15/PA8, 11 = PA6/PA7. Write both, so a pin choice
+      // made after end() isn't combined with the bit an earlier one left set.
+      GPIO_PinRemapConfig(GPIO_Remap_USART1_HighBit,DISABLE);
       GPIO_PinRemapConfig(GPIO_Remap_USART1,ENABLE);
       break;
     case AFIO_Remap_USART1_DISABLE:
@@ -416,6 +420,8 @@ static inline void pin_SetV32AFPin(uint32_t afnum)
       break;
 
     case AFIO_Remap_USART1_HighBit_ENABLE:
+      // Both USART1 remap bits, see AFIO_Remap_USART1_ENABLE.
+      GPIO_PinRemapConfig(GPIO_Remap_USART1,DISABLE);
       GPIO_PinRemapConfig(GPIO_Remap_USART1_HighBit,ENABLE);
       break;
     case AFIO_Remap_USART1_HighBit_DISABLE:  

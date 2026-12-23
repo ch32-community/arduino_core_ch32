@@ -251,132 +251,206 @@ bool CH32SDIO::validRange(Sector_t sector, const void *data, size_t count) {
   return true;
 }
 
-/** @brief Transfer one 512-byte sector with hardware CRC and bounded waits.
- * @param sector Logical sector.
- * @param data Read destination or write source; no alignment requirement.
- * @param write True for a write, false for a read.
- * @return True when all bytes and the card's CRC/status complete successfully.
+/** @brief Validate the entire request before starting any card operation.
+ * @param sector First logical sector.
+ * @param data Read destination or write source, possibly unaligned.
+ * @param count Total number of sectors.
+ * @param write True to write, false to read.
+ * @return True if all requested blocks transferred successfully.
  */
-bool CH32SDIO::transfer(Sector_t sector, uint8_t *data, bool write) {
-  if (!validRange(sector, data, 1)) {
+bool CH32SDIO::transfer(Sector_t sector, uint8_t *data, size_t count,
+                        bool write) {
+  if (!validRange(sector, data, count)) {
     return false;
   }
 #if defined(CH32V4x7)
-  if (!cardReady()) {
-    end();
-    return false;
-  }
-  SDIO->DCTRL = 0;
-  SDIO->ICR = staticFlags;
-  SDIO->DTIMER = _clockHz / 2; // 500 ms hardware data timeout.
-  SDIO->DLEN = sectorBytes;
-  if (!write) {
-    SDIO->DCTRL =
-        SDIO_DataBlockSize_512b | SDIO_TransferDir_ToSDIO | SDIO_DPSM_Enable;
-  }
-  uint32_t address = _highCapacity ? sector : sector * sectorBytes;
-  if (!command(write ? CMD24 : CMD17, address) || !checkCardStatus()) {
-    SDIO->DCTRL = 0;
-    end();
-    return false;
-  }
-  if (write) {
-    SDIO->DCTRL =
-        SDIO_DataBlockSize_512b | SDIO_TransferDir_ToCard | SDIO_DPSM_Enable;
-  }
-  unsigned words = 0;
-  uint32_t start = millis();
-  const uint32_t errors = SDIO_FLAG_DCRCFAIL | SDIO_FLAG_DTIMEOUT |
-                          SDIO_FLAG_TXUNDERR | SDIO_FLAG_RXOVERR |
-                          SDIO_FLAG_STBITERR;
-  while (true) {
-    uint32_t status = SDIO->STA;
-    if (status & errors) {
-      fail(Data, status);
-      break;
+  // Bound DLEN and the time between STOPs, including on slow cards.
+  while (count) {
+    size_t blocks = count;
+    if (blocks > maxBlocks) {
+      blocks = maxBlocks;
     }
-    if (!write) {
-      while ((SDIO->STA & SDIO_FLAG_RXDAVL) && words < sectorBytes / 4) {
-        uint32_t value = SDIO->FIFO;
-        memcpy(data + 4 * words++, &value, 4);
-      }
-    } else if ((status & SDIO_FLAG_TXFIFOHE) && words < sectorBytes / 4) {
-      for (unsigned n = 0; n < 8 && words < sectorBytes / 4; n++) {
-        uint32_t value;
-        memcpy(&value, data + 4 * words++, 4);
-        SDIO->FIFO = value;
-      }
+    if (!transferBlocks(sector, data, blocks, write)) {
+      end(); // Require reinitialization after an incomplete transfer.
+      return false;
     }
-    if ((SDIO->STA & SDIO_FLAG_DBCKEND) && words == sectorBytes / 4) {
-      // DATAEND only marks the byte count; DBCKEND also waits for the CRC.
-      if (SDIO->STA & errors) {
-        fail(Data, SDIO->STA);
-        break;
-      }
-      SDIO->DCTRL = 0;
-      SDIO->ICR = staticFlags;
-      if (write && !cardReady()) {
-        end();
-        return false;
-      }
-      return true;
-    }
-    if (millis() - start >= 600) {
-      fail(Timeout, SDIO->STA);
-      break;
-    }
+    sector += blocks;
+    data += blocks * sectorBytes;
+    count -= blocks;
   }
-  SDIO->DCTRL = 0;
-  SDIO->ICR = staticFlags;
-  // Require reinitialization after an incomplete data transfer.
-  end();
-  return false;
+  return true;
 #else
   (void)write;
   return fail(Unsupported);
 #endif
 }
 
+#if defined(CH32V4x7)
+/** @brief Transfer one bounded run of consecutive sectors.
+ * @param sector First logical sector.
+ * @param data Buffer for the entire run.
+ * @param count Number of sectors in this run.
+ * @param write True to write, false to read.
+ * @return True after data, CRC and any stop/busy processing succeed.
+ */
+bool CH32SDIO::transferBlocks(Sector_t sector, uint8_t *data, size_t count,
+                              bool write) {
+  if (!cardReady()) {
+    return false;
+  }
+  const bool multi = count > 1;
+  const uint32_t bytes = count * sectorBytes;
+  const uint32_t address = _highCapacity ? sector : sector * sectorBytes;
+  SDIO->DCTRL = 0;
+  SDIO->ICR = staticFlags;
+  // Budget 500 ms per sector even if DTIMER counts down across the whole
+  // burst. transferData() still checks for stalled progress independently.
+  static_assert(maxBlocks <= UINT32_MAX / (transferHz / 2),
+                "SDIO burst timeout exceeds DTIMER");
+  SDIO->DTIMER = (_clockHz / 2) * count;
+  SDIO->DLEN = bytes;
+  // Arm reception before sending the read command. Start transmission only
+  // after the card accepts the write command.
+  uint8_t index;
+  if (write) {
+    index = multi ? CMD25 : CMD24;
+  } else {
+    index = multi ? CMD18 : CMD17;
+    SDIO->DCTRL =
+        SDIO_DataBlockSize_512b | SDIO_TransferDir_ToSDIO | SDIO_DPSM_Enable;
+  }
+  bool ok = command(index, address) && checkCardStatus();
+  if (ok) {
+    if (write) {
+      SDIO->DCTRL =
+          SDIO_DataBlockSize_512b | SDIO_TransferDir_ToCard | SDIO_DPSM_Enable;
+    }
+    ok = transferData(data, bytes, write);
+  }
+  SDIO->DCTRL = 0;
+  SDIO->ICR = staticFlags;
+  if (multi) {
+    // DLEN stops only the controller. SD cards need CMD12 after CMD18/25
+    // (RM figures 24-5 and 24-6). On failure retain the original diagnostics.
+    if (!ok) {
+      const Error error = _error;
+      const uint32_t status = _status;
+      const uint32_t response = _response;
+      command(CMD12, 0);
+      _command = index;
+      _response = response;
+      return fail(error, status);
+    }
+    if (!command(CMD12, 0) || !checkCardStatus()) {
+      return false;
+    }
+  }
+  // Both CMD12 (R1b) and single-block programming can hold DAT0 low.
+  if (ok && (multi || write)) {
+    return cardReady();
+  }
+  return ok;
+}
+
+/** @brief Service the data FIFO until the final block and CRC complete.
+ * @param data Buffer, possibly unaligned.
+ * @param bytes Transfer length in whole sectors.
+ * @param write True to fill the FIFO, false to drain it.
+ * @return True if the entire transfer completes without a data error.
+ */
+bool CH32SDIO::transferData(uint8_t *data, size_t bytes, bool write) {
+  const uint32_t errors = SDIO_FLAG_DCRCFAIL | SDIO_FLAG_DTIMEOUT |
+                          SDIO_FLAG_TXUNDERR | SDIO_FLAG_RXOVERR |
+                          SDIO_FLAG_STBITERR;
+  const uint32_t ready = write ? SDIO_FLAG_TXFIFOHE : SDIO_FLAG_RXFIFOHF;
+  const uint32_t complete = SDIO_FLAG_DATAEND | SDIO_FLAG_DBCKEND;
+  // SdFat can supply byte arrays. Allow word access to aligned buffers
+  // without assuming their effective type, and stage only unaligned data.
+  typedef uint32_t FifoWord __attribute__((__may_alias__));
+  FifoWord scratch[fifoWords];
+  static_assert(sectorBytes % sizeof(scratch) == 0, "Partial FIFO group");
+  const size_t tailBytes = write ? 0 : sizeof(scratch);
+  const bool aligned = (uintptr_t)data % alignof(FifoWord) == 0;
+  uint32_t start = millis();
+  while (true) {
+    const uint32_t status = SDIO->STA;
+    if (status & errors) {
+      return fail(Data, status);
+    }
+    if (bytes > tailBytes && (status & ready)) {
+      // Service eight words at a time while the FIFO watermark is set.
+      FifoWord *words = aligned ? (FifoWord *)data : scratch;
+      if (write) {
+        if (!aligned) {
+          memcpy(scratch, data, sizeof(scratch));
+        }
+        for (unsigned i = 0; i < fifoWords; i++) {
+          SDIO->FIFO = words[i];
+        }
+      } else {
+        for (unsigned i = 0; i < fifoWords; i++) {
+          words[i] = SDIO->FIFO;
+        }
+        if (!aligned) {
+          memcpy(data, scratch, sizeof(scratch));
+        }
+      }
+      data += sizeof(scratch);
+      bytes -= sizeof(scratch);
+      if (bytes % sectorBytes == 0) {
+        start = millis();
+      }
+      continue;
+    }
+    // The last group may never assert RXFIFOHF. Check each remaining word
+    // with RXDAVL, even after DATAEND, without reading past the buffer.
+    if (bytes && bytes <= tailBytes && (status & SDIO_FLAG_RXDAVL)) {
+      uint32_t word = SDIO->FIFO;
+      memcpy(data, &word, sizeof(word));
+      data += sizeof(word);
+      bytes -= sizeof(word);
+      if (!bytes) {
+        start = millis();
+      }
+      continue;
+    }
+    // DBCKEND is sticky after the first good block. DATAEND gives the
+    // byte count, and an idle data path means the last CRC is finished.
+    if (!bytes && (status & complete) == complete &&
+        !(status & (SDIO_FLAG_RXACT | SDIO_FLAG_TXACT))) {
+      return true;
+    }
+    if (millis() - start >= 600) {
+      return fail(Timeout, status);
+    }
+  }
+}
+#endif
+
 /** @brief Read one sector. @param sector Sector number. @param data
  * Destination.
  * @return True on success. */
 bool CH32SDIO::readSector(Sector_t sector, uint8_t *data) {
-  return transfer(sector, data, false);
+  return transfer(sector, data, 1, false);
 }
 /** @brief Write one sector. @param sector Sector number. @param data Source.
  * @return True on success. */
 bool CH32SDIO::writeSector(Sector_t sector, const uint8_t *data) {
-  return transfer(sector, const_cast<uint8_t *>(data), true);
+  return transfer(sector, const_cast<uint8_t *>(data), 1, true);
 }
-/** @brief Read sectors using single-block commands.
+/** @brief Read consecutive sectors, using CMD18 for multiple blocks.
  * @param sector First sector. @param data Destination. @param count Sector
  * count.
  * @return True on success. */
 bool CH32SDIO::readSectors(Sector_t sector, uint8_t *data, size_t count) {
-  if (!validRange(sector, data, count)) {
-    return false;
-  }
-  for (size_t i = 0; i < count; i++) {
-    if (!readSector(sector + i, data + sectorBytes * i)) {
-      return false;
-    }
-  }
-  return true;
+  return transfer(sector, data, count, false);
 }
-/** @brief Write sectors using single-block commands.
+/** @brief Write consecutive sectors, using CMD25 for multiple blocks.
  * @param sector First sector. @param data Source. @param count Sector count.
  * @return True on success. */
 bool CH32SDIO::writeSectors(Sector_t sector, const uint8_t *data,
                             size_t count) {
-  if (!validRange(sector, data, count)) {
-    return false;
-  }
-  for (size_t i = 0; i < count; i++) {
-    if (!writeSector(sector + i, data + sectorBytes * i)) {
-      return false;
-    }
-  }
-  return true;
+  return transfer(sector, const_cast<uint8_t *>(data), count, true);
 }
 /** @brief Wait for outstanding card programming. @return True when ready. */
 bool CH32SDIO::syncDevice() {

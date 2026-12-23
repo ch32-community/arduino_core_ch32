@@ -38,18 +38,24 @@ void pinMode(uint32_t ulPin, uint32_t ulMode)
     (defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY))
     if (is_pin_configured(p, g_anOutputPinConfigured)) {
 #if defined(DAC_MODULE_ENABLED) && !defined(DAC_MODULE_ONLY)
-      if (pin_in_pinmap(p, PinMap_DAC)) {
-        dac_stop(p);
+      // The configured bit belongs to the physical pin. The DAC map may
+      // name it with an alternate function (e.g. PA_4_ALT2 on the V307).
+      const PinMap *dac = PinMap_DAC;
+      while (dac->pin != NC && (dac->pin & PNAME_MASK) != (p & PNAME_MASK)) {
+        ++dac;
+      }
+      if (dac->pin != NC) {
+        dac_stop(dac->pin);
       } else
 #endif //DAC_MODULE_ENABLED && !DAC_MODULE_ONLY
+      {
 #if defined(TIM_MODULE_ENABLED) && !defined(TIM_MODULE_ONLY)
         if (pin_in_pinmap(p, PinMap_TIM)) {
           pwm_stop(p);
         }
 #endif //TIM_MODULE_ENABLED && !TIM_MODULE_ONLY
-      {
-        reset_pin_configured(p, g_anOutputPinConfigured);
       }
+      reset_pin_configured(p, g_anOutputPinConfigured);
     }
 #endif
     switch (ulMode)  /* INPUT_FLOATING */

@@ -42,6 +42,7 @@
 #include "PinAF_ch32yyxx.h"
 
 #if !defined(WIRE_I3C)
+#include "Arduino.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -56,11 +57,6 @@ extern "C" {
 //#define I2C_TIMEOUT_TICK        100
 #endif
 
-#define SLAVE_MODE_TRANSMIT     0
-#define SLAVE_MODE_RECEIVE      1
-#define SLAVE_MODE_LISTEN       2
-
-
 /*  Family specific description for I2C */
 typedef enum {
 #if defined(I2C1_BASE)
@@ -73,7 +69,39 @@ typedef enum {
 } i2c_index_t;
 
 /* Private Variables */
-static I2C_HandleTypeDef *i2c_handles[I2C_NUM];
+static i2c_t *owners[I2C_NUM];
+
+static i2c_index_t i2c_index(I2C_TypeDef *bus)
+{
+#if defined(I2C1_BASE)
+  if (bus == I2C1)
+    return I2C1_INDEX;
+#endif
+#if defined(I2C2_BASE)
+  if (bus == I2C2)
+    return I2C2_INDEX;
+#endif
+  return I2C_NUM;
+}
+
+// Bus clear from TwoWire::recoverBus (Wire.cpp), based on UM10204 section 3.1.16
+// and https://bits4device.wordpress.com/2017/07/28/i2c-bus-recovery/.
+// Clear a stuck bus only after claiming it. A second instance must not
+// reconfigure the active owner's SDA pin or pulse its clock.
+static void recover_bus(i2c_t *obj)
+{
+  pinMode(pinNametoDigitalPin(obj->sda), INPUT);
+  if (digitalReadFast(obj->sda) == LOW) {
+    pinMode(pinNametoDigitalPin(obj->scl), OUTPUT_OD);
+    for (int i = 0; i < 20; ++i) {
+      digitalWriteFast(obj->scl, LOW);
+      delayMicroseconds(10);
+      digitalWriteFast(obj->scl, HIGH);
+      delayMicroseconds(10);
+    }
+    pinMode(pinNametoDigitalPin(obj->scl), INPUT);
+  }
+}
 
 
 /**
@@ -135,13 +163,25 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
     else 
     {
 
-      obj->i2c = pinmap_merge_peripheral(i2c_sda, i2c_scl);
-      if (obj->i2c == NP) 
+      I2C_TypeDef *bus = pinmap_merge_peripheral(i2c_sda, i2c_scl);
+      i2c_index_t index = i2c_index(bus);
+      if (index == I2C_NUM)
       {
         core_debug("ERROR: I2C pins mismatch\n");
       } 
       else 
       {
+        if (owners[index] && owners[index] != obj)
+          return;
+        owners[index] = obj;
+        obj->i2c = bus;
+#if OPT_I2C_SLAVE
+        if (!obj->isMaster && obj->prepareRx)
+          obj->prepareRx(obj);
+#endif
+        if (obj->isMaster)
+          recover_bus(obj);
+
 #if defined I2C1_BASE
         // Enable I2C1 clock if not done
         if (obj->i2c == I2C1) 
@@ -158,7 +198,6 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
 
           obj->irq = I2C1_EV_IRQn;
           obj->irqER = I2C1_ER_IRQn;
-          i2c_handles[I2C1_INDEX] = handle;
         }
 #endif // I2C1_BASE
 #if defined I2C2_BASE
@@ -177,7 +216,6 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
 
           obj->irq = I2C2_EV_IRQn;
           obj->irqER = I2C2_ER_IRQn;
-          i2c_handles[I2C2_INDEX] = handle;
         }
 #endif // I2C2_BASE
 
@@ -196,46 +234,81 @@ void i2c_custom_init(i2c_t *obj, uint32_t timing, uint32_t addressingMode, uint3
         handle->Init.I2C_Ack             = I2C_Ack_Enable;
         handle->Init.I2C_AcknowledgedAddress = addressingMode;
 
-#if OPT_I2C_SLAVE // MMOLE: was 0 (all calls were commented out)
-		// MMOLE: enable/setup interrupts. Note: all lines within the if were commented out
-		if(obj->isMaster==0)
-		{
-          // MMOLE: Enable I2C interrupts (used value is supported by all CH32's; followed ch32v003fun i2c_slave example by @cnlohr)
-          obj->i2c->CTLR2 |= I2C_CTLR2_ITBUFEN | I2C_CTLR2_ITEVTEN | I2C_CTLR2_ITERREN;
-		  
-          /* Interruption is temporarily not supported */ 
-          //NVIC_SetPriority(obj->irq, I2C_IRQ_PRIO, I2C_IRQ_SUBPRIO);
-          NVIC_EnableIRQ(obj->irq); // Event interrupt
-
-          //NVIC_SetPriority(obj->irqER, I2C_IRQ_PRIO, I2C_IRQ_SUBPRIO);
-          NVIC_EnableIRQ(obj->irqER); // Error interrupt
-		}
+        I2C_Init(obj->i2c, &handle->Init);
+#if OPT_I2C_SLAVE
+        if (!obj->isMaster) {
+          obj->slaveMode = I2C_TARGET_IDLE;
+          obj->i2cTxRxBufferSize = 0;
+          obj->slaveRxNbData = 0;
+          NVIC_ClearPendingIRQ(obj->irq);
+          NVIC_ClearPendingIRQ(obj->irqER);
+          // Enable buffer interrupts only after an address match.
+          obj->i2c->CTLR2 |= I2C_CTLR2_ITEVTEN | I2C_CTLR2_ITERREN;
+          NVIC_EnableIRQ(obj->irq);
+          NVIC_EnableIRQ(obj->irqER);
+        }
 #endif
-
-        /* Init the I2C */
-        I2C_Init(obj->i2c, &(handle->Init));
-        I2C_Cmd(obj->i2c,ENABLE);
-
-        /* Initialize default values */
-        //obj->slaveRxNbData = 0;		// MMOLE: was commented
-        //obj->slaveMode = SLAVE_MODE_LISTEN;		// MMOLE: was commented
+        I2C_Cmd(obj->i2c, ENABLE);
+        I2C_AcknowledgeConfig(obj->i2c, ENABLE);
       }
     }
   }
 }
 
-/**
-  * @brief  Initialize and setup GPIO and I2C peripheral
-  * @param  obj : pointer to i2c_t structure
-  * @retval none
-  */
+static inline uint32_t stop_counter(void)
+{
+#if defined(CH32V10x)
+  return *(volatile uint32_t *)SYSTICK_CNTL;
+#else
+  return (uint32_t)SysTick->CNT;
+#endif
+}
+
+// Disabling or resetting I2C while STOP is pending can strand the bus.
+static bool wait_for_stop(i2c_t *obj)
+{
+  if (!(obj->i2c->CTLR1 & I2C_CTLR1_STOP))
+    return true;
+
+  // GetTick() needs interrupts. Accumulate raw SysTick counts across the
+  // 1 ms reloads, with a finite poll budget even if SysTick is stopped.
+#if defined(CH32V10x)
+  uint32_t period = *(volatile uint32_t *)SYSTICK_CMPL + 1U;
+#else
+  uint32_t period = (uint32_t)SysTick->CMP + 1U;
+#endif
+  uint32_t previous = stop_counter();
+  uint32_t remaining = period * I2C_TIMEOUT_TICK;
+  uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
+  while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
+    uint32_t current = stop_counter();
+    uint32_t elapsed = current - previous;
+    if (current < previous)
+      elapsed += period;
+    if (elapsed >= remaining || polls-- == 0)
+      return false;
+    remaining -= elapsed;
+    previous = current;
+  }
+  return true;
+}
+
+/** @brief Disable callbacks and release only the peripheral we own. */
 void i2c_deinit(i2c_t *obj)
 {
-  // MMOLE TODO: Disable I2C interrupts
-  // do reverse of this: obj->i2c->CTLR2 |= I2C_CTLR2_ITBUFEN | I2C_CTLR2_ITEVTEN | I2C_CTLR2_ITERREN;
+  i2c_index_t index = i2c_index(obj->i2c);
+  if (index == I2C_NUM || owners[index] != obj)
+    return;
+  if (obj->isMaster)
+    wait_for_stop(obj); // Even on timeout, reset and relinquish the peripheral.
   NVIC_DisableIRQ(obj->irq);
   NVIC_DisableIRQ(obj->irqER);
   I2C_DeInit(obj->i2c);
+  NVIC_ClearPendingIRQ(obj->irq);
+  NVIC_ClearPendingIRQ(obj->irqER);
+  obj->handle.Instance = NULL;
+  obj->i2c = NULL;
+  owners[index] = NULL;
 }
 
 /**
@@ -246,25 +319,16 @@ void i2c_deinit(i2c_t *obj)
   */
 void i2c_setTiming(i2c_t *obj, uint32_t frequency)
 {
+  if (!obj->i2c || !obj->isMaster || !wait_for_stop(obj))
+    return;
   uint32_t f = i2c_getTiming(obj, frequency);
-
-  // Disabling the peripheral before STOP completes can leave the bus busy.
-  // Hardware clears STOP when it detects the stop condition.
-  if (obj->isMaster) {
-    uint32_t start = GetTick();
-    while (obj->i2c->CTLR1 & I2C_CTLR1_STOP) {
-      if (GetTick() - start > I2C_TIMEOUT_TICK) {
-        return;  // Leave the current timing intact if STOP is stuck.
-      }
-    }
-  }
 
   I2C_Cmd(obj->i2c, DISABLE);
   obj->handle.Init.I2C_ClockSpeed = f;
   I2C_Init(obj->i2c, &(obj->handle.Init));
   I2C_Cmd(obj->i2c, ENABLE);
 
-  if(obj->isMaster) I2C_AcknowledgeConfig( obj->i2c, ENABLE ); //if OWMaddr is 0x01,means masters
+  I2C_AcknowledgeConfig(obj->i2c, ENABLE);
 }
 
 // Only a successful no-STOP write can be continued with a repeated START.
@@ -336,6 +400,8 @@ static i2c_status_e i2c_start_address(I2C_TypeDef *i2c, uint8_t address, uint8_t
 i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
                               uint8_t *data, uint16_t size, uint8_t sendstop)
 {
+  if (!obj->i2c || !obj->isMaster)
+    return I2C_ERROR;
   // MMOLE: Added support for I2C scanning using Wire.endTransmission() without sending data
   // Arduino examples: 
   //    i2c_scanner by Nick Gammon (broken link: http://arduino-info.wikispaces.com/LCD-Blue-I2C), 
@@ -396,132 +462,6 @@ i2c_status_e i2c_slave_write_IT(i2c_t *obj, uint8_t *data, uint16_t size)
 }
 #endif // #if OPT_I2C_SLAVE
 
-#if OPT_I2C_SLAVE
-
-void i2c_ClearErrorFlags(i2c_t *obj)
-{   // clear the various error flags that may block further communication
-
-  if(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_AF ) !=  RESET)
-  { //  I2C_FLAG_AF - Acknowledge failure flag.
-    I2C_ClearFlag( obj->i2c, I2C_FLAG_AF );
-  }
-  if(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_BERR ) !=  RESET)
-  { //  I2C_FLAG_BERR -Bus Error flag.
-    I2C_ClearFlag( obj->i2c, I2C_FLAG_BERR );
-  }
-}
-
-void i2c_ClearStopFlag(i2c_t *obj)
-{   // clear the stop flag
-  if(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_STOPF ) !=  RESET)
-  { // Stop detection flag (Slave mode).
-    // STOPF (STOP detection) is cleared by software sequence: a read operation 
-    // to I2C_STAR1 register (I2C_GetFlagStatus()) followed by a write operation 
-    // to I2C_CTLR1 register (I2C_Cmd() to re-enable the I2C peripheral).
-    // -> Since we just read the flag, we only need to (re-)enable.
-    I2C_Cmd(obj->i2c, ENABLE);
-  }
-}
-
-// MMOLE: added function to process I2C slave data transfers
-void i2c_slave_process(i2c_t *obj)
-{ // Process incoming and outgoing I2C data.
-  // When processing the data we can assume there is an address match.
-  // We could wait for an address match, but that would be blocking
-  // and isn't needed as RX/TX-flags are only set when addressed properly.
-
-  // Process receiving data
-  if(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_RXNE ) !=  RESET)
-  { // Data register not empty (Receiver) flag; read all available data and store it
-    while(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_RXNE ) !=  RESET)
-    {
-      char c=I2C_ReceiveData( obj->i2c );
-      if(obj->i2cTxRxBufferSize<I2C_TXRX_BUFFER_SIZE)
-      {
-        obj->i2cTxRxBuffer[obj->i2cTxRxBufferSize]=c;
-        obj->i2cTxRxBufferSize++;
-      }
-    }
-  }
-
-  // Process end of receiving data, as determined by stop flag
-  if(I2C_CheckEvent( obj->i2c, I2C_EVENT_SLAVE_STOP_DETECTED))
-  { // When done receiving let's do the callback
-    // Note: twi.c::i2c_onSlaveReceive is tied to the TwoWire::onReceiveService().
-    obj->slaveRxNbData=obj->i2cTxRxBufferSize; // remember so we can forget
-    obj->i2cTxRxBufferSize=0;   // reset the buffer for next incoming data
-    if(obj->slaveRxNbData>0 && obj->i2c_onSlaveReceive) obj->i2c_onSlaveReceive(obj);
-
-	// clear the stop flag to be ready for another session
-	i2c_ClearStopFlag(obj);
-  }
-
-  // Process transmitting data  
-  if(I2C_GetFlagStatus( obj->i2c, I2C_FLAG_TXE ) !=  RESET)
-  { // Data register empty flag (Transmitter).
-    // It seems we need to send something, give the callback opportunity to do so.
-    // Note: twi.c::i2c_onSlaveTransmit is tied to the TwoWire::onRequestService().
-    // The onRequest callback uses Wire.write(), which calls twi.c::i2c_slave_write(), 
-    // which then calls I2C_SendData() and checks if done within timeout */
-    if(obj->i2c_onSlaveTransmit) obj->i2c_onSlaveTransmit(obj);
-  }
-
-  // Clear error flags (since we don't handle them anyways)
-  i2c_ClearErrorFlags(obj);
-}
-#endif // #if OPT_I2C_SLAVE
-
-
-/**
-  * @brief  Write bytes to master
-  * @param  obj : pointer to i2c_t structure
-  * @param  data: pointer to data to be write
-  * @param  size: number of bytes to be write.
-  * @retval status
-  */
-i2c_status_e i2c_slave_write(i2c_t *obj, uint8_t *data, uint16_t size)
-{
-#if OPT_I2C_SLAVE
-  uint8_t i = 0;
-  i2c_status_e ret = I2C_OK;
-  uint32_t tickstart = GetTick();
-
-  while(i<size)
-  {
-    I2C_SendData(obj->handle.Instance,data[i]);
-    i++;
-    
-    while(!I2C_CheckEvent( obj->handle.Instance, I2C_EVENT_SLAVE_BYTE_TRANSMITTED ) )
-    {
-      if( (GetTick() - tickstart) >= I2C_TIMEOUT_TICK) 
-      {
-        ret =  I2C_TIMEOUT;
-        break;
-      }
-
-//#if OPT_I2C_SLAVE
-      // don't wait too long. When the controller wants to read immediately there can be a new event (0x00060080) waiting
-      uint32_t evt=I2C_GetLastEvent(obj->i2c);
-      if(!evt)
-        break;
-      i2c_ClearErrorFlags(obj);
-      i2c_ClearStopFlag(obj);  // really needed here?
-//#endif // #if OPT_I2C_SLAVE
-    }
-
-    //i2c_ClearErrorFlags(obj);
-    //i2c_ClearStopFlag(obj);  // really needed here?
-  }
-  return ret;
-#endif // #if OPT_I2C_SLAVE
-}
-
-
-
-
-
-
-
 /**
   * @brief  read bytes in master mode at a given address
   * @param  obj : pointer to i2c_t structure
@@ -532,6 +472,8 @@ i2c_status_e i2c_slave_write(i2c_t *obj, uint8_t *data, uint16_t size)
   */
 i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uint16_t size)
 {
+  if (!obj->i2c || !obj->isMaster)
+    return I2C_ERROR;
   i2c_status_e ret = I2C_OK;
   I2C_TypeDef *i2c = obj->handle.Instance;
   ret = i2c_start_address(i2c, dev_address, I2C_Direction_Receiver);
@@ -566,6 +508,8 @@ i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uin
 i2c_status_e i2c_slave_read(i2c_t *obj, uint8_t *data, uint16_t size)
 {
 #if OPT_I2C_SLAVE
+  if (!obj->i2c || obj->isMaster)
+    return I2C_ERROR;
   uint8_t i = 0;
   i2c_status_e ret = I2C_OK;
   uint32_t tickstart = GetTick();
@@ -585,6 +529,11 @@ i2c_status_e i2c_slave_read(i2c_t *obj, uint8_t *data, uint16_t size)
 
   }
   return ret;
+#else
+  (void)obj;
+  (void)data;
+  (void)size;
+  return I2C_ERROR;
 #endif // #if OPT_I2C_SLAVE
 }
 
@@ -651,80 +600,33 @@ void i2c_attachSlaveTxEvent(i2c_t *obj, void (*function)(i2c_t *))
 
 
 
-#if defined(I2C1_BASE)
-/**
-* @brief  This function handles I2C1 interrupt.
-* @param  None
-* @retval None
-*/
+#if OPT_I2C_SLAVE && defined(I2C1_BASE)
 void I2C1_EV_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void I2C1_EV_IRQHandler(void)
 {
-#if OPT_I2C_SLAVE
-   I2C_HandleTypeDef *handle = i2c_handles[I2C1_INDEX];  // MMOLE: was commented
-   // MMOLE: I2C1_EV_IRQHandler is the event handler, handle is an I2C_HandleTypeDef struct containing parameters and pointer to the registers
-   static int _nCounterEV1=1;
-   _nCounterEV1++;
-   i2c_slave_process(get_i2c_obj(handle));		// process I2C transmissions, for now only events, not errors
-#endif
- }
-/**
-* @brief  This function handles I2C1 interrupt.
-* @param  None
-* @retval None
-*/
+  i2c_target_event(owners[I2C1_INDEX]);
+}
+
 void I2C1_ER_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void I2C1_ER_IRQHandler(void)
 {
-#if OPT_I2C_SLAVE
-   //I2C_HandleTypeDef *handle = i2c_handles[I2C1_INDEX];  // MMOLE: was commented
-   // MMOLE: I2C1_ER_IRQHandler is the error handler
-   static int _nCounterER1=1;
-   _nCounterER1++;
-#endif
+  i2c_target_error(owners[I2C1_INDEX]);
 }
-#endif // I2C1_BASE
+#endif
 
-
-#if defined(I2C2_BASE)
-/**
-* @brief  This function handles I2C2 interrupt.
-* @param  None
-* @retval None
-*/
+#if OPT_I2C_SLAVE && defined(I2C2_BASE)
 void I2C2_EV_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void I2C2_EV_IRQHandler(void)
 {
-#if OPT_I2C_SLAVE
-   I2C_HandleTypeDef *handle = i2c_handles[I2C2_INDEX];  // MMOLE: was commented
-   // MMOLE: I2C2_EV_IRQHandler is the event handler, handle is an I2C_HandleTypeDef struct containing parameters and pointer to the registers
-   static int _nCounterEV2=1;
-   _nCounterEV2++;
-   i2c_slave_process(get_i2c_obj(handle));		// process I2C transmissions, for now only events, not errors
-   // MMOLE: tested only using I2C1
-#endif
+  i2c_target_event(owners[I2C2_INDEX]);
 }
 
-/**
-* @brief  This function handles I2C2 interrupt.
-* @param  None
-* @retval None
-*/
 void I2C2_ER_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void I2C2_ER_IRQHandler(void)
 {
-#if OPT_I2C_SLAVE
-   //I2C_HandleTypeDef *handle = i2c_handles[I2C2_INDEX];  // MMOLE: was commented
-   // MMOLE: I2C2_ER_IRQHandler is the error handler
-   static int _nCounterER2=1;
-   _nCounterER2++;
-#endif
+  i2c_target_error(owners[I2C2_INDEX]);
 }
-
-#endif // I2C2_BASE
-
-
-
+#endif
 
 #ifdef __cplusplus
 }

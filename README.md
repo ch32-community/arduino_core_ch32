@@ -90,6 +90,7 @@ If your board variant doesn't define `LED_BUILTIN`, substitute a GPIO pin that h
 | CH32VM00X | CH32V006K8        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32V10x | CH32V103R8T6_BLACK | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32V20x | CH32V203G8U        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
+| CH32V30x | CH32V305F-R0-1v0   | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32V30x | CH32V307VCT6_BLACK | ✅ |   | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 | CH32X035 | CH32X035G8U        | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | | ✅ | |
 

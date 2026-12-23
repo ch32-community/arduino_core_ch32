@@ -8,36 +8,6 @@
 // I2C1 and I3C have separate owners. Wire1 uses remapped PB9/PB8; the
 // default PB7/PB6 mapping would conflict with the Metro's Serial1 header.
 static i2c_t *owner;
-static bool receiving;
-static bool transmitting;
-static bool fillingReply;
-static uint8_t reply[I2C_TXRX_BUFFER_SIZE];
-static uint16_t replyLength;
-static uint16_t replyIndex;
-
-/** @brief Finish a bounded receive before STOP or a repeated START. */
-static void finishReceive() {
-  if (!receiving)
-    return;
-  receiving = false;
-  owner->slaveRxNbData = owner->i2cTxRxBufferSize;
-  owner->i2cTxRxBufferSize = 0;
-  if (owner->slaveRxNbData && owner->i2c_onSlaveReceive)
-    owner->i2c_onSlaveReceive(owner);
-}
-
-/** @brief Drain the hardware even when the application's receive buffer is
- * full. */
-static void receiveBytes() {
-  // The data register and shift register hold at most two pending bytes.
-  // Bound ISR work even if another byte arrives while servicing this event.
-  for (unsigned count = 0; count < 2 && (I2C1->STAR1 & I2C_STAR1_RXNE);
-       ++count) {
-    uint8_t data = I2C1->DATAR;
-    if (receiving && owner->i2cTxRxBufferSize < I2C_TXRX_BUFFER_SIZE)
-      owner->i2cTxRxBuffer[owner->i2cTxRxBufferSize++] = data;
-  }
-}
 
 /** @brief Claim I2C1 for interrupt-driven, seven-bit target transfers. */
 void i2c_target_init(i2c_t *obj, uint32_t ownAddress) {
@@ -47,6 +17,8 @@ void i2c_target_init(i2c_t *obj, uint32_t ownAddress) {
       obj->NoStretchMode || ownAddress < (0x08 << 1) ||
       ownAddress > (0x77 << 1))
     return;
+  if (obj->prepareRx)
+    obj->prepareRx(obj);
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO | RCC_APB2Periph_GPIOB, ENABLE);
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, ENABLE);
   I2C_DeInit(I2C1);
@@ -72,8 +44,8 @@ void i2c_target_init(i2c_t *obj, uint32_t ownAddress) {
   obj->handle.Instance = I2C1;
   obj->i2cTxRxBufferSize = 0;
   obj->slaveRxNbData = 0;
-  receiving = transmitting = fillingReply = false;
-  replyLength = replyIndex = 0;
+  obj->slaveMode = I2C_TARGET_IDLE;
+  obj->slaveTxIndex = 0;
   owner = obj;
   NVIC_ClearPendingIRQ(I2C1_EV_IRQn);
   NVIC_ClearPendingIRQ(I2C1_ER_IRQn);
@@ -99,22 +71,8 @@ void i2c_target_deinit(i2c_t *obj) {
   pinMode(pinNametoDigitalPin(PB_8), INPUT);
   RCC_APB1PeriphClockCmd(RCC_APB1Periph_I2C1, DISABLE);
   owner = nullptr;
-  receiving = transmitting = fillingReply = false;
   obj->handle.Instance = nullptr;
   obj->i2c = nullptr;
-}
-
-/** @brief Append a bounded reply inside onRequest, without waiting for bus
- * traffic. */
-i2c_status_e i2c_slave_write(i2c_t *obj, uint8_t *data, uint16_t size) {
-  if (owner != obj || !fillingReply || (!data && size))
-    return I2C_ERROR;
-  if (size > I2C_TXRX_BUFFER_SIZE - replyLength)
-    return I2C_DATA_TOO_LONG;
-  if (size)
-    memcpy(reply + replyLength, data, size);
-  replyLength += size;
-  return I2C_OK;
 }
 
 /** @brief Attach the Wire receive bridge before enabling interrupts. */
@@ -132,72 +90,112 @@ extern "C" void I2C1_EV_IRQHandler(void)
 extern "C" void I2C1_ER_IRQHandler(void)
     __attribute__((interrupt("WCH-Interrupt-fast")));
 
-/** @brief Clear a previous NACK/error before accepting another address. */
-static void clearErrors() {
-  uint16_t errors =
-      I2C1->STAR1 &
-      (I2C_STAR1_AF | I2C_STAR1_BERR | I2C_STAR1_ARLO | I2C_STAR1_OVR |
-       I2C_STAR1_PECERR | I2C_STAR1_TIMEOUT | I2C_STAR1_SMBALERT);
+void I2C1_EV_IRQHandler(void) { i2c_target_event(owner); }
+void I2C1_ER_IRQHandler(void) { i2c_target_error(owner); }
+#endif
+
+#if OPT_I2C_SLAVE
+// A target only sends or receives at a time. Reuse its staging buffer after
+// delivering the incoming write, including when the next address is a read.
+/** @brief Finish a bounded receive before STOP or a repeated START. */
+static void finishReceive(i2c_t *obj) {
+  if (obj->slaveMode != I2C_TARGET_RECEIVING)
+    return;
+  obj->slaveMode = I2C_TARGET_IDLE;
+  obj->slaveRxNbData = obj->i2cTxRxBufferSize;
+  obj->i2cTxRxBufferSize = 0;
+  if (obj->slaveRxNbData && obj->i2c_onSlaveReceive)
+    obj->i2c_onSlaveReceive(obj);
+}
+
+/** @brief Append a bounded reply in onRequest without polling the controller.
+ */
+i2c_status_e i2c_slave_write(i2c_t *obj, uint8_t *data, uint16_t size) {
+  if (obj->slaveMode != I2C_TARGET_FILLING_REPLY || (!data && size))
+    return I2C_ERROR;
+  if (size > I2C_TXRX_BUFFER_SIZE - obj->i2cTxRxBufferSize)
+    return I2C_DATA_TOO_LONG;
+  for (uint16_t i = 0; i < size; ++i)
+    obj->i2cTxRxBuffer[obj->i2cTxRxBufferSize++] = data[i];
+  return I2C_OK;
+}
+
+/** @brief End a read on NACK and recover from bus errors. */
+void i2c_target_error(i2c_t *obj) {
+  if (!obj || obj->isMaster)
+    return;
+  I2C_TypeDef *bus = obj->i2c;
+  uint16_t mask = I2C_STAR1_AF | I2C_STAR1_BERR | I2C_STAR1_ARLO |
+                  I2C_STAR1_OVR | I2C_STAR1_PECERR;
+#ifdef I2C_STAR1_TIMEOUT
+  mask |= I2C_STAR1_TIMEOUT;
+#endif
+#ifdef I2C_STAR1_SMBALERT
+  mask |= I2C_STAR1_SMBALERT;
+#endif
+  uint16_t errors = bus->STAR1 & mask;
   if (!errors)
     return;
   // Error flags are cleared by writing zero (RM 18.12.6).
-  I2C1->STAR1 = (uint16_t)~errors;
-  transmitting = receiving = false;
-  owner->i2cTxRxBufferSize = 0;
-  I2C_ITConfig(I2C1, I2C_IT_BUF, DISABLE);
-  I2C1->CTLR1 |= I2C_CTLR1_ACK;
+  bus->STAR1 = (uint16_t)~errors;
+  obj->slaveMode = I2C_TARGET_IDLE;
+  obj->i2cTxRxBufferSize = 0;
+  bus->CTLR2 &= ~I2C_CTLR2_ITBUFEN;
+  bus->CTLR1 |= I2C_CTLR1_ACK;
 }
 
-/** @brief Service address, data and STOP events without polling a controller.
- */
-void I2C1_EV_IRQHandler(void) {
-  if (!owner)
+/** @brief Service a target on either native I2C peripheral. */
+void i2c_target_event(i2c_t *obj) {
+  if (!obj || obj->isMaster)
     return;
   // Event and error IRQs can both be pending after a short read followed by
   // another START. Do not let a late error IRQ cancel the new transaction.
-  clearErrors();
-  uint16_t status = I2C1->STAR1;
-  receiveBytes();
+  i2c_target_error(obj);
+  I2C_TypeDef *bus = obj->i2c;
+  uint16_t status = bus->STAR1;
+  // Drain the data and shift registers even if the receive buffer is full.
+  for (unsigned i = 0; i < 2 && (bus->STAR1 & I2C_STAR1_RXNE); ++i) {
+    uint8_t data = bus->DATAR;
+    if (obj->slaveMode == I2C_TARGET_RECEIVING &&
+        obj->i2cTxRxBufferSize < I2C_TXRX_BUFFER_SIZE)
+      obj->i2cTxRxBuffer[obj->i2cTxRxBufferSize++] = data;
+  }
   if (status & I2C_STAR1_STOPF) {
-    // Finish the previous transaction before a possibly pending new address.
-    // RM 18.12.6: read STAR1, then write CTLR1 to clear STOPF.
-    (void)I2C1->STAR1;
-    I2C1->CTLR1 |= I2C_CTLR1_PE | I2C_CTLR1_ACK;
-    finishReceive();
-    transmitting = false;
-    I2C_ITConfig(I2C1, I2C_IT_BUF, DISABLE);
+    // Read STAR1 then write CTLR1 to clear STOPF before a pending address.
+    (void)bus->STAR1;
+    bus->CTLR1 |= I2C_CTLR1_PE | I2C_CTLR1_ACK;
+    finishReceive(obj);
+    obj->slaveMode = I2C_TARGET_IDLE;
+    bus->CTLR2 &= ~I2C_CTLR2_ITBUFEN;
   }
   if (status & I2C_STAR1_ADDR) {
     // Deliver a register-selection write before invoking its read callback.
-    finishReceive();
-    // RM 18.12.6: reading STAR1 then STAR2 clears ADDR and releases SCL.
-    (void)I2C1->STAR1;
-    uint16_t direction = I2C1->STAR2;
-    transmitting = (direction & I2C_STAR2_TRA) != 0;
-    receiving = !transmitting;
-    owner->i2cTxRxBufferSize = 0;
-    if (transmitting) {
-      replyLength = replyIndex = 0;
-      fillingReply = true;
-      if (owner->i2c_onSlaveTransmit)
-        owner->i2c_onSlaveTransmit(owner);
-      fillingReply = false;
+    finishReceive(obj);
+    // Reading STAR1 then STAR2 clears ADDR and releases SCL.
+    (void)bus->STAR1;
+    uint16_t direction = bus->STAR2;
+    obj->i2cTxRxBufferSize = 0;
+    if (direction & I2C_STAR2_TRA) {
+      obj->slaveTxIndex = 0;
+      obj->slaveMode = I2C_TARGET_FILLING_REPLY;
+      if (obj->i2c_onSlaveTransmit)
+        obj->i2c_onSlaveTransmit(obj);
+      obj->slaveMode = I2C_TARGET_TRANSMITTING;
+    } else {
+      obj->slaveMode = I2C_TARGET_RECEIVING;
     }
-    I2C_ITConfig(I2C1, I2C_IT_BUF, ENABLE);
+    bus->CTLR2 |= I2C_CTLR2_ITBUFEN;
   }
-  if (transmitting && (I2C1->STAR1 & I2C_STAR1_TXE)) {
-    // A controller may read more than the callback supplied. Pad with 0xff;
-    // never repeat callbacks or leave the bus stretched indefinitely.
+  if (obj->slaveMode == I2C_TARGET_TRANSMITTING &&
+      (bus->STAR1 & I2C_STAR1_TXE)) {
+    // Pad overreads without re-running onRequest or holding the clock.
     uint8_t data = 0xff;
-    if (replyIndex < replyLength)
-      data = reply[replyIndex++];
-    I2C1->DATAR = data;
+    if (obj->slaveTxIndex < obj->i2cTxRxBufferSize)
+      data = obj->i2cTxRxBuffer[obj->slaveTxIndex++];
+    bus->DATAR = data;
   }
 }
-
-/** @brief End a read on controller NACK and recover from bus errors. */
-void I2C1_ER_IRQHandler(void) {
-  if (owner)
-    clearErrors();
-}
+#else
+// Keep the low-level API linkable in controller-only builds.
+i2c_status_e i2c_slave_write(i2c_t *, uint8_t *, uint16_t) { return I2C_ERROR; }
 #endif
