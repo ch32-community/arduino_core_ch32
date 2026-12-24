@@ -44,7 +44,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
-          submodules: recursive
+
+      # Submodules come from a cache keyed on their pinned commits.
+      - name: Check out submodules
+        uses: ./.github/actions/submodules
 
       - name: Set up Python
         uses: actions/setup-python@v6

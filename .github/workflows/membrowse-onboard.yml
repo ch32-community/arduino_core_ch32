@@ -44,8 +44,11 @@ jobs:
         with:
           # Onboard iterates through historical commits, so it needs full history
           fetch-depth: 0
-          submodules: recursive
           persist-credentials: false
+
+      # Submodules come from a cache keyed on their pinned commits.
+      - name: Check out submodules
+        uses: ./.github/actions/submodules
 
       - name: Set up Python
         uses: actions/setup-python@v6

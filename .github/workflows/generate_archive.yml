@@ -13,11 +13,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout project source code (with submodules)
+      - name: Checkout project source code
         uses: actions/checkout@v7
         with:
           path: project
-          submodules: recursive
+
+      # Submodules come from a cache keyed on their pinned commits.
+      - name: Check out submodules
+        uses: ./project/.github/actions/submodules
+        with:
+          path: project
 
       - name: Package source code including submodules
         uses: qmonnet/git-archive-all-action@v1
