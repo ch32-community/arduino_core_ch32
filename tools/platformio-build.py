@@ -117,7 +117,12 @@ env.Append(
         "-Wl,--wrap=_free_r,--wrap=_realloc_r",
         # the CH32V20x and CH32V4x7 linker scripts take the memory sizes from these
         "-Wl,--defsym=__FLASH_SIZE=%s" % str(board.get("upload.maximum_size", 0)),
-        "-Wl,--defsym=__RAM_SIZE=%s" % str(board.get("upload.maximum_ram_size", 0)),
+        # The RAM the linker script may use: the chip's SRAM without the part
+        # the script puts in front of its RAM origin (CH32V4x7: the first 1 KB,
+        # 0x20000000-0x200003FF, for the vector stack), as upload.maximum_data_size
+        # in boards.txt
+        "-Wl,--defsym=__RAM_SIZE=%d" % (int(board.get("upload.maximum_ram_size", 0))
+                                        - int(board.get("upload.ram_reserved_size", 0))),
     ],
 
     CPPDEFINES= [
@@ -126,7 +131,8 @@ env.Append(
         ("ARDUINO_ARCH_CH32"),
         ("VARIANT_H", env.StringifyMacro(variant_h)),
         chip_series,
-        "NDEBUG"
+        "NDEBUG",
+        ("F_CPU", "$BOARD_F_CPU")
     ],
 
     # LIBS is handled in _LIBFLAGS below
@@ -149,6 +155,18 @@ env.Append(
         join(FRAMEWORK_DIR, "system", chip_series, "SRC", "Peripheral", "src"),
     ],
 )
+# Sketches behind a bootloader (the Metro CH32V4x7's TinyUF2 in the first
+# 32 KB): link them at upload.offset_address, as build.flash_offset does in
+# boards.txt. The CH32V4x7 Link.ld takes the origin from __FLASH_ORIGIN;
+# upload.maximum_size is then the flash behind the bootloader.
+flash_offset = str(board.get("upload.offset_address", ""))
+try:
+    int(flash_offset, 0)
+except ValueError:
+    flash_offset = ""  # not set, or a symbolic upload address ("flash")
+if flash_offset:
+    env.Append(LINKFLAGS=["-Wl,--defsym=__FLASH_ORIGIN=%s" % flash_offset])
+
 # Use exact same size regexes as the real core
 env.Replace(
     SIZEPROGREGEX=r"^(?:\.text|\.data|\.rodata)\s+([0-9]+).*",
@@ -169,7 +187,10 @@ def configure_usb_flags(cpp_defines):
         env.Append(CPPDEFINES=[("CFG_TUD_WCH_USBIP_FSDEV", 1)])
     elif "PIO_FRAMEWORK_ARDUINO_USBFS" in cpp_defines:
         env.Append(CPPDEFINES=[("CFG_TUD_WCH_USBIP_USBFS", 1)])
-    elif "PIO_FRAMEWORK_ARDUINO_USBHS" in cpp_defines:
+    elif "PIO_FRAMEWORK_ARDUINO_USBHS" in cpp_defines and chip_series != "CH32V4x7":
+        # not on the CH32V4x7: TinyUSB's port has its own USBHS1 code for it,
+        # and this macro selects the CH32V30x clock setup, which does not
+        # compile there (boards.txt does not set it either)
         env.Append(CPPDEFINES=[("CFG_TUD_WCH_USBIP_USBHS", 1)])
     # in any case, add standard flags
     usb_manufacturer = board.get(

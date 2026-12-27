@@ -88,10 +88,13 @@
 
 // PB10/PB11 use the I3C hardware controller in legacy I2C mode.
 // PD8/VDD18 is connected to supply capacitors and is deliberately not exposed.
+// unless the build sets it (the PlatformIO builder does, from the board)
+#ifndef USB_PRODUCT
 #if defined(CH32V467)
 #define USB_PRODUCT "Adafruit Metro CH32V467"
 #else
 #define USB_PRODUCT "Adafruit Metro CH32V407"
+#endif
 #endif
 #define SerialUSB SerialTinyUSB
 
