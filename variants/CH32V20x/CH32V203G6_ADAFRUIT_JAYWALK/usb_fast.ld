@@ -13,4 +13,9 @@
   *(.text.usbd_edpt_xfer* .text.tud_control_* .text.data_stage_xact*)
   *(.text._ZN17Adafruit_NeoPixel4showEv*)
   *(.text.tud_task_ext*)
+  *(.text.*dap_swd_transfer_word* .text.*dap_transferPhS* .text.*dap_transfer_block* .text.*dap_parity*)
+  *(.text.*DAP_CONFIG_SW* .text.*DAP_CONFIG_CH32_mode*)
+  *(.text.*dap_process_request* .text.*dap_host_request* .text.*dap_host_jtag_request*)
+  *(.text.*Adafruit_USBD_CMSISDAP4taskEv* .text.dapd_xfer_cb* .text.dap_usb_*)
+  *(.text.usbd_edpt_claim* .text.usbd_edpt_release* .text.usbd_edpt_busy* .text.usbd_app_driver_get_cb*)
 }
