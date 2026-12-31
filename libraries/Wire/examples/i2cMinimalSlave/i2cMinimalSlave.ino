@@ -20,13 +20,15 @@
 #define MY_I2C_ADDRESS 0x33
 
 #if defined(PIN_WIRE1_SDA) && defined(PIN_WIRE1_SCL)
-// Metro CH32V407/467: SDA on D3, SCL on D2, with external 3.3 V pull-ups.
+// Metro CH32V467: SDA on D3, SCL on D2, with external 3.3 V pull-ups.
 // The labeled SDA/SCL connector is the separate, controller-only Wire bus.
 TwoWire &PeripheralWire = Wire1;
 #else
 TwoWire &PeripheralWire = Wire;
+#if !defined(CH32V4x7)
 #undef LED_BUILTIN
 #define LED_BUILTIN PA2
+#endif
 #endif
 uint32_t _nBlinkSpeed=500;
 

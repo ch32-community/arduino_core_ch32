@@ -241,7 +241,7 @@ class UploadTests(unittest.TestCase):
     def test_touch_waits_for_selected_board(self):
         boards = [
             ('CH32V203G6-Adafruit-DAP-UART-v1', 'VID_239A&PID_8189', '0x699b62ec', '0x4000'),
-            ('Metro-CH32V407-RevA', 'VID_239A&PID_817D', '0x7b8c32a7', '0x8000'),
+            ('Metro-CH32V407-RevC', 'VID_239A&PID_817D', '0x7b8c32a7', '0x8000'),
             ('Metro-CH32V467-RevA', 'VID_239A&PID_817F', '0x7b8c32a7', '0x8000'),
         ]
         other = self.root / 'other board'
@@ -273,7 +273,7 @@ class UploadTests(unittest.TestCase):
         with patch.object(upload, 'usb_serial', side_effect=FileNotFoundError), \
                 patch.object(upload, 'removable_drives') as scan:
             with self.assertRaises(FileNotFoundError):
-                upload.wait_for_board(sentinel.port, 'Metro-CH32V407-RevA')
+                upload.wait_for_board(sentinel.port, 'Metro-CH32V407-RevC')
             scan.assert_not_called()
 
     def test_touch_times_out_on_wrong_board_id(self):
@@ -284,7 +284,7 @@ class UploadTests(unittest.TestCase):
                 patch.object(upload.time, 'monotonic', side_effect=[0, 1, 11]), \
                 patch.object(upload.time, 'sleep'):
             with self.assertRaisesRegex(ValueError, 'Timed out'):
-                upload.wait_for_board(sentinel.port, 'Metro-CH32V407-RevA')
+                upload.wait_for_board(sentinel.port, 'Metro-CH32V407-RevC')
 
 
 if __name__ == '__main__':
