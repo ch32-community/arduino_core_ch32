@@ -188,6 +188,7 @@ class HardwareTimer {
   private:
     static void (*_deleteCallback)(HardwareTimer *timer);
     TimerModes_t  _ChannelMode[TIMER_CHANNELS];
+    bool _inUpdateCallback;  // this timer's update callback is running, see refresh()
     timerObj_t _timerObj;
     callback_function_t callbacks[1 + TIMER_CHANNELS]; //Callbacks: 0 for update, 1-4 for channels. (channel5/channel6, if any, doesn't have interrupt)
 

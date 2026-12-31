@@ -156,6 +156,7 @@ void HardwareTimer::setup(TIM_TypeDef *instance)
   _timerObj.handle.Instance = instance;
 
   _timerObj.__this = (void *)this;
+  _inUpdateCallback = false;
   _timerObj.preemptPriority = TIM_IRQ_PRIO;   
   _timerObj.subPriority = TIM_IRQ_SUBPRIO;
   _timerObj.handle.Init={}; 
@@ -1381,6 +1382,11 @@ bool HardwareTimer::hasInterrupt(uint32_t channel)
 void HardwareTimer::refresh()
 {
   TIM_GenerateEvent( _timerObj.handle.Instance,TIM_EventSource_Update );
+  if (_inUpdateCallback) {
+    // Called from this timer's own update callback: drop the update just
+    // generated, or it would call that callback again, endlessly.
+    TIM_ClearFlag(_timerObj.handle.Instance, TIM_FLAG_Update);
+  }
 }
 
 /**
@@ -1393,6 +1399,14 @@ void HardwareTimer::refresh()
 TIM_HandleTypeDef *HardwareTimer::getHandle()
 {
   return &_timerObj.handle;
+}
+
+// Out of line (flatten would otherwise inline get_timer_index() into every
+// timer interrupt): true while obj is still the registered timer object,
+// false once a callback deleted (or replaced) the HardwareTimer.
+static __attribute__((noinline)) bool timerStillRegistered(TIM_TypeDef *TIMx, timerObj_t *obj)
+{
+  return HardwareTimer_Handle[get_timer_index(TIMx)] == obj;
 }
 
 /**
@@ -1410,16 +1424,25 @@ void HardwareTimer::updateCallback(TIM_HandleTypeDef *htim)
     Error_Handler();
   }
 
-  if(TIM_GetITStatus(htim->Instance, TIM_IT_Update) && (htim->Instance->DMAINTENR & TIM_IT_Update))
+  TIM_TypeDef *TIMx = htim->Instance;
+
+  if(TIM_GetITStatus(TIMx, TIM_IT_Update) && (TIMx->DMAINTENR & TIM_IT_Update))
   {
+    // Clear before the callback (as captureCompareCallback does): an update
+    // raised during the callback, e.g. by a timer it re-creates on this TIM,
+    // then stays pending instead of being wiped.
+    TIM_ClearITPendingBit(TIMx, TIM_IT_Update);
 
     timerObj_t *obj = get_timer_obj(htim);
     HardwareTimer *HT = (HardwareTimer *)(obj->__this);
 
     if (HT->callbacks[0]) {
+      HT->_inUpdateCallback = true;
       HT->callbacks[0]();
+      if (timerStillRegistered(TIMx, obj)) {  // the callback may have deleted it
+        HT->_inUpdateCallback = false;
+      }
     }
-    TIM_ClearITPendingBit(htim->Instance, TIM_IT_Update);
   }
 }
 
@@ -1437,38 +1460,28 @@ void HardwareTimer::captureCompareCallback(TIM_HandleTypeDef *htim)
     Error_Handler();
   }
 
- uint32_t channel = 0;
-
-if( (htim->Instance->DMAINTENR & TIM_IT_CC1) || (htim->Instance->DMAINTENR & TIM_IT_CC2) \
- || (htim->Instance->DMAINTENR & TIM_IT_CC3) || (htim->Instance->DMAINTENR & TIM_IT_CC4) )
-{
- if( TIM_GetITStatus(htim->Instance, TIM_IT_CC1) ) 
- {
-    channel = 1;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC1);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC2) )
- {
-    channel = 2;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC2);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC3) )
- {
-    channel = 3;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC3);
- }
- else if(TIM_GetITStatus(htim->Instance, TIM_IT_CC4) )
- {
-    channel = 4;
-    TIM_ClearITPendingBit( htim->Instance, TIM_IT_CC4);
- }
-
+  static const uint16_t cc_it[TIMER_CHANNELS] = {TIM_IT_CC1, TIM_IT_CC2, TIM_IT_CC3, TIM_IT_CC4};
+  // A channel callback may delete this HardwareTimer, and htim points into
+  // it: keep the peripheral address, which stays valid, and stop dispatching
+  // once the timer is no longer the registered one.
+  TIM_TypeDef *TIMx = htim->Instance;
   timerObj_t *obj = get_timer_obj(htim);
   HardwareTimer *HT = (HardwareTimer *)(obj->__this);
-  if (HT->callbacks[channel]) { // TODO: This looks interesting (make sure 1-4 are valid inputs, seems fishy that 0 is not used)
-    HT->callbacks[channel]();
+
+  // General-purpose timers share one IRQ for update and compare events, so
+  // this also runs on update-only interrupts: call only the channels whose
+  // compare flag is set (and enabled), all of them if several are pending
+  for (uint32_t channel = 1; channel <= TIMER_CHANNELS; channel++) {
+    if (TIM_GetITStatus(TIMx, cc_it[channel - 1]) != RESET) {
+      TIM_ClearITPendingBit(TIMx, cc_it[channel - 1]);
+      if (HT->callbacks[channel]) {
+        HT->callbacks[channel]();
+        if (!timerStillRegistered(TIMx, obj)) {
+          return;
+        }
+      }
+    }
   }
-}
 }
 
 /**
@@ -1538,6 +1551,15 @@ void HardwareTimer::updateRegistersIfNotRunning(TIM_TypeDef *TIMx)
   */
 HardwareTimer::~HardwareTimer()
 {
+  if (!_timerObj.handle.Instance) {
+    return;  // setup() was never called: nothing to release
+  }
+
+  // Disable the interrupts while the timer is still clocked: stopping the clock
+  // freezes a pending flag (e.g. another channel's, when a callback deletes the
+  // timer) with its interrupt enabled, and the IRQ would then re-enter forever.
+  pause();
+
   uint32_t index = get_timer_index(_timerObj.handle.Instance);
   disableTimerClock(&(_timerObj.handle));
   HardwareTimer_Handle[index] = NULL;
@@ -1889,7 +1911,9 @@ extern "C" {
     if (HardwareTimer_Handle[TIMER2_INDEX]) 
     {
       HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER2_INDEX]->handle);
-      HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER2_INDEX]->handle);
+      if (HardwareTimer_Handle[TIMER2_INDEX]) {  // the update callback may have deleted it
+        HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER2_INDEX]->handle);
+      }
     }
   }
   #endif
@@ -1907,7 +1931,9 @@ extern "C" {
   {
     if (HardwareTimer_Handle[TIMER3_INDEX]) {
       HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER3_INDEX]->handle);
-      HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER3_INDEX]->handle);
+      if (HardwareTimer_Handle[TIMER3_INDEX]) {  // the update callback may have deleted it
+        HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER3_INDEX]->handle);
+      }
     }
   }
 #endif //TIM3_BASE
@@ -1923,7 +1949,9 @@ extern "C" {
   {
     if (HardwareTimer_Handle[TIMER4_INDEX]) {
        HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER4_INDEX]->handle);
-       HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER4_INDEX]->handle);
+       if (HardwareTimer_Handle[TIMER4_INDEX]) {  // the update callback may have deleted it
+         HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER4_INDEX]->handle);
+       }
     }
   }
 #endif //TIM4_BASE
@@ -1939,7 +1967,9 @@ extern "C" {
   {
     if (HardwareTimer_Handle[TIMER5_INDEX]) {
        HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER5_INDEX]->handle);
-       HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER5_INDEX]->handle);
+       if (HardwareTimer_Handle[TIMER5_INDEX]) {  // the update callback may have deleted it
+         HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER5_INDEX]->handle);
+       }
     }
   }
 #endif //TIM5_BASE
@@ -1955,7 +1985,9 @@ extern "C" {
   {
     if (HardwareTimer_Handle[TIMER6_INDEX]) {
        HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER6_INDEX]->handle);
-       HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER6_INDEX]->handle);
+       if (HardwareTimer_Handle[TIMER6_INDEX]) {  // the update callback may have deleted it
+         HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER6_INDEX]->handle);
+       }
     }
   }
 #endif //TIM6_BASE
@@ -1971,7 +2003,9 @@ extern "C" {
   {
     if (HardwareTimer_Handle[TIMER7_INDEX]) {
        HardwareTimer::updateCallback(&HardwareTimer_Handle[TIMER7_INDEX]->handle);
-       HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER7_INDEX]->handle);
+       if (HardwareTimer_Handle[TIMER7_INDEX]) {  // the update callback may have deleted it
+         HardwareTimer::captureCompareCallback(&HardwareTimer_Handle[TIMER7_INDEX]->handle);
+       }
     }
   }
 #endif //TIM7_BASE
