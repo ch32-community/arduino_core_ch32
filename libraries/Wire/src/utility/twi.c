@@ -411,6 +411,9 @@ i2c_status_e i2c_master_write(i2c_t *obj, uint8_t dev_address,
 
 
   I2C_TypeDef *i2c = obj->handle.Instance;
+  if (!wait_for_stop(obj)) {
+    return I2C_TIMEOUT;
+  }
   I2C_AcknowledgeConfig(i2c, ENABLE);
   uint32_t start = GetTick();
   uint32_t polls = (SystemCoreClock / 1000U) * I2C_TIMEOUT_TICK;
@@ -476,6 +479,9 @@ i2c_status_e i2c_master_read(i2c_t *obj, uint8_t dev_address, uint8_t *data, uin
     return I2C_ERROR;
   i2c_status_e ret = I2C_OK;
   I2C_TypeDef *i2c = obj->handle.Instance;
+  if (!wait_for_stop(obj)) {
+    return I2C_TIMEOUT;
+  }
   ret = i2c_start_address(i2c, dev_address, I2C_Direction_Receiver);
   if (ret != I2C_OK) {
     return ret;
